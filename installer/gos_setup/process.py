@@ -9,6 +9,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+from typing import Callable
 
 from .common import SetupError
 
@@ -81,7 +82,8 @@ class ProcessRunner:
             process.wait(timeout=5)
 
     def run(self, argv: list[str], *, cwd: Path, label: str,
-            env: dict[str, str] | None = None, timeout: float = 14400) -> str:
+            env: dict[str, str] | None = None, timeout: float = 14400,
+            on_tick: Callable[[], None] | None = None) -> str:
         if self.cancelled.is_set():
             raise SetupError("Setup was cancelled. Existing installations and saves were not removed.")
         if not argv or any("\0" in str(x) for x in argv):
@@ -108,6 +110,11 @@ class ProcessRunner:
                         if os.fstat(output.fileno()).st_size > 16 * 1024 * 1024:
                             self._stop(process)
                             raise SetupError(label + " produced too much output; inspect the provider locally.")
+                        if on_tick is not None:
+                            try:
+                                on_tick()
+                            except Exception:
+                                pass
                         self.cancelled.wait(0.1)
                 finally:
                     if process.poll() is None:

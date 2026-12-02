@@ -218,8 +218,28 @@ class SetupController:
                     write_json(request_file, request)
                     provider.verify()
                     self._emit("Building the Android game locally…", "build", 0.30)
+                    progress_file = job / "progress.json"
+                    last_progress: tuple[float, str] | None = None
+
+                    def _poll_progress() -> None:
+                        nonlocal last_progress
+                        if not progress_file.is_file():
+                            return
+                        data = strict_json(reject_links(progress_file))
+                        frac = data.get("fraction")
+                        msg = data.get("message")
+                        if isinstance(frac, (int, float)) and isinstance(msg, str) and msg:
+                            clamped = max(0.0, min(1.0, float(frac)))
+                            state = (round(0.30 + 0.28 * clamped, 3), msg)
+                            if state != last_progress:
+                                last_progress = state
+                                self._emit(msg, "build", state[0])
+
+                    run_kwargs = {}
+                    if getattr(self._runner.run, "__func__", None) is ProcessRunner.run:
+                        run_kwargs["on_tick"] = _poll_progress
                     self._runner.run(provider.command(request_file, result_file), cwd=provider.root,
-                                     label="Original-image Android build")
+                                     label="Original-image Android build", **run_kwargs)
                     self._check_cancelled()
                     if not result_file.is_file():
                         raise SetupError("The build provider did not return a completed result.")

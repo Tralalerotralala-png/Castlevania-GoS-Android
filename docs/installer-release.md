@@ -8,11 +8,15 @@ choose a connected phone and **Install**. The generated APK includes its verifie
 payload and imports missing files before launching Unity. Future runs reuse the
 same signing identity so compatible updates can preserve app data.
 
-The current deliverable is an **installer preview**, not a playable public beta.
-The desktop executable and input validation are real. The complete original-image
-build provider is not bundled, so Build is blocked with an explicit explanation.
-No fixture, diagnostic APK, or prebuilt owner APK is treated as original-image
-recompilation. Successful static checks never set gameplay verification true.
+The `v1.0.0` public release (`GoSRecomp-Android-1.0.0-Windows-x64.zip`) bundles
+`GoSSetup.exe` together with `providers/default.json`, `providers/gos_builder.exe`,
+and local Android packaging tools (`aapt2`, `zipalign`, `apksigner`, `adb`, JRE) so
+end users can verify an iOS 1.4.2 `.ipa`, build `GoSRecomp.apk`, and install over
+USB out of the box without any Konami donor game files. The GitHub Actions
+workflow continues to produce the compact source-only `GoSSetup-Windows-x64-preview.zip`
+build artifact on CI runs. No fixture, diagnostic APK, or prebuilt owner APK is
+treated as original-image recompilation. Successful static checks never set gameplay
+verification true.
 
 ## Implemented pieces
 

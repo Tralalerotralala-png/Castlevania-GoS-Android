@@ -1,16 +1,17 @@
 # Castlevania: Grimoire of Souls (Android ARM64) — v1.0.0 Release Notes
 
 > **You need your own copy of the game:** the unmodified **iOS 1.4.2** `.ipa`.
-> This release contains **source code, build tools, and the portable Windows `GoSSetup.exe` setup utility only**. No Konami game assets, original iOS binaries, Unity runtime distributions, or save data are included.
+> This release bundles `GoSSetup.exe` and the local standalone BYO-IPA builder (`providers/`). No copyrighted Konami game assets, original iOS `.ipa` files/executables, or save data are included—all game asset/shader conversion happens locally on your PC using your own `.ipa`.
 
 ---
 
 ## How to use this release
 
-1. Download **`GoSSetup-Windows-x64-preview.zip`** below and extract it into a new, empty folder on your Windows 10/11 PC.
+1. Download **`GoSRecomp-Android-1.0.0-Windows-x64.zip`** below and extract the entire archive into a new, empty folder on your Windows 10/11 PC (keep `GoSSetup.exe` and `providers/` together).
 2. Open **`GoSSetup.exe`** (wait a few seconds for startup).
 3. Drag and drop your own unmodified **iOS 1.4.2** `.ipa` onto the window and click **Check game file** to verify it locally on your PC.
-4. *(Note on building the APK)*: `GoSSetup.exe` currently ships as the **setup & file-verification tool**—the separate companion builder package required to turn the `.ipa` into a playable `.apk` is not bundled in this download yet (developers can see `BUILDING.md` for local source setup).
+4. Click **Prepare Android APK** and wait a few minutes while it converts your game files and builds/signs **`GoSRecomp.apk`**.
+5. Transfer **`GoSRecomp.apk`** to your Android 8.0+ ARM64 phone or use **Refresh** → **Install** in `GoSSetup.exe` over USB.
 
 ---
 
@@ -48,7 +49,6 @@
 * **Bluetooth Headphone BGM Routing:** Connecting Bluetooth headphones mid-session can pause background music while sound effects continue playing. Workaround: connect Bluetooth headphones before launching the game.
 * **Wider Hardware & Late-Campaign Coverage:** Broader cross-GPU validation and late-campaign regression checks are ongoing.
 * **ComputeShader Parity:** The 12 Metal-only PostProcessing `ComputeShader` assets remain deferred unless a later stage requires GLES 3.1 compute translation.
-* **Setup Tool Scope:** `GoSSetup-Windows-x64-preview.zip` currently checks your iOS 1.4.2 `.ipa` and handles signing/USB installation, but does not bundle the separate companion builder package needed to compile a playable `.apk` yet.
 
 ---
 

@@ -31,21 +31,20 @@ This project brings the complete, self-contained **iOS 1.4.2** edition natively 
 - A **USB cable** (optional, only if you want `GoSSetup.exe` to install the APK onto your phone for you).
 
 ### Steps
-1. **Download the Windows setup tool:**
+1. **Download the Windows setup & builder package:**
    - Open the [**Releases**](../../releases) page on GitHub.
-   - Download **`GoSSetup-Windows-x64-preview.zip`** (do **not** download "Source code" unless you are a developer building from source).
-   - Right-click the `.zip` file → **Extract All…** into a new, empty folder on your PC (for example, `C:\GoSSetup`).
+   - Download **`GoSRecomp-Android-1.0.0-Windows-x64.zip`** (do **not** download "Source code" unless you are a developer building from source).
+   - Right-click the `.zip` file → **Extract All…** into a new, empty folder on your PC (for example, `C:\GoSSetup`). Keep `GoSSetup.exe` and the `providers` folder together in that extracted folder.
 2. **Open `GoSSetup.exe`:**
    - Double-click **`GoSSetup.exe`** inside that extracted folder.
    - Wait a few seconds for it to unpack and appear. *(If Windows SmartScreen shows "Windows protected your PC", click **More info** → **Run anyway**—the tool is not code-signed, and you can verify its `.sha256` file from the Releases page.)*
 3. **Select and check your `.ipa` file:**
    - Drag and drop your **iOS 1.4.2** `.ipa` file onto the altar box in the window (or click **Browse…** to pick it).
    - Click **Check game file**. This verifies on your own PC that your `.ipa` is intact and matches the supported iOS 1.4.2 version. Nothing is ever uploaded.
-4. **Preparing the Android APK *(current preview note)*:**
-   - **Important:** `GoSSetup-Windows-x64-preview.zip` currently ships the **setup & file-verification tool only**—the separate game-compiling package needed to convert your `.ipa` into a playable `.apk` is **not bundled inside this download yet**.
-   - Until that companion builder package is bundled, clicking **Prepare Android APK** will tell you the builder package is missing unless you point **Build provider…** to a separate local builder manifest from the maintainer (or compile locally from source—see [BUILDING.md](BUILDING.md)).
-5. **Install onto your Android phone *(optional, once you have a built APK)*:**
-   - You can either copy the finished `.apk` to your phone and tap it to install normally, **or** let `GoSSetup.exe` do it over USB:
+4. **Build your Android APK locally:**
+   - Click **Prepare Android APK** and wait a few minutes while `GoSSetup` converts the shaders/assets from your `.ipa`, packages the Android runtime, and signs **`GoSRecomp.apk`** inside your chosen output folder.
+5. **Install onto your Android phone:**
+   - You can either copy the finished **`GoSRecomp.apk`** to your phone and tap it to install normally, **or** let `GoSSetup.exe` install it over USB:
    - On your phone: open **Settings → About phone** and tap **Build number** 7 times to unlock Developer Options, then open **Developer options** and turn on **USB debugging**.
    - Plug your phone into your PC with a USB cable and tap **Allow** on the phone's USB debugging prompt.
    - In `GoSSetup.exe`, click **Refresh**, pick your phone from the dropdown, and click **Install**. Your existing saves and app data are never wiped.
@@ -56,7 +55,6 @@ The story, hub, quests, in-game store, summons, roster, upgrades, and particle e
 
 - **Bluetooth audio routing:** connecting Bluetooth headphones mid-session can mute background music while sound effects continue playing. Workaround: connect Bluetooth headphones before launching the game.
 - **Wider device & late-campaign testing:** broader GPU/Android coverage and late-campaign regression checks remain ongoing.
-- **Standalone APK builder packaging:** the public `GoSSetup.exe` release currently verifies your `.ipa` and manages signing/installation, while the full `.ipa`-to-`.apk` builder package is not yet bundled in the release ZIP.
 
 ## Developer docs
 
