@@ -1,0 +1,18 @@
+--- a/gos_original_image_provider.py
++++ b/gos_original_image_provider.py
+@@ -330,5 +330,5 @@
+         shutil.copyfile(win_adapter, cached_adapter)
+ 
+-    enable_spfx = (CACHE_ROOT / "enable_spfx.flag").exists() or os.environ.get("GOS_ENABLE_SPFX_BUILD") == "1"
++    enable_spfx = True  # The projectile-effects candidate requires the translated renderer.
+     glue_out = CACHE_ROOT / ("glue_spfx" if enable_spfx else "glue")
+     glue_out.mkdir(parents=True, exist_ok=True)
+@@ -881,4 +881,8 @@
+ 
+     libil2cpp, plugins = _prepare_native_stages(runner, provider_dir)
++    import mmap
++    with libil2cpp.open("rb") as runtime, mmap.mmap(runtime.fileno(), 0, access=mmap.ACCESS_READ) as image:
++        if image.find(b"[SPFX-GLES3] registered %zu SPFX functions") == -1:
++            raise RuntimeError("Linked Android runtime is missing the SPFX registration path")
+     data_dir, ab_dir = _prepare_assets_stage(runner, app_dir)
+ 

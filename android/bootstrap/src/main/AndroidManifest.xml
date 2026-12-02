@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Opt-in library: adding this AAR alone does not change the app launcher. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />

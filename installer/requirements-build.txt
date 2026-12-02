@@ -1,0 +1,9 @@
+# Build-time dependencies. End users run the bundled executable.
+PyInstaller==6.22.3
+tkinterdnd2==0.7.0
+altgraph==0.17.5
+packaging==26.4
+pyinstaller-hooks-contrib==2026.10
+setuptools==84.2.1
+pefile==2024.8.26; sys_platform == 'win32'
+pywin32-ctypes==0.2.3; sys_platform == 'win32'

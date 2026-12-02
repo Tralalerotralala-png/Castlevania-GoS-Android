@@ -1,0 +1,227 @@
+package org.gosrecomp.bootstrap;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InterruptedIOException;
+import java.io.OutputStream;
+import java.nio.channels.Channels;
+import java.nio.channels.FileChannel;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Streaming, missing-only importer. Invoke while holding BootstrapGate's lock. */
+public final class AssetBootstrap {
+    public interface Source { InputStream open(String path) throws IOException; }
+    public interface Cancellation { boolean isCancelled(); }
+    public interface Progress { void changed(String phase, int completed, int total); }
+    interface Space {
+        long available(Path path) throws IOException;
+        boolean same(Path first, Path second) throws IOException;
+    }
+    public static final Cancellation NEVER_CANCELLED = () -> false;
+    public static final Progress NO_PROGRESS = (phase, completed, total) -> { };
+    private static final long STORAGE_RESERVE = 16L * 1024 * 1024;
+    private static final int HASH_BUFFER_SIZE = 128 * 1024;
+
+    public static final class ExistingDataException extends IOException {
+        ExistingDataException() { super("Existing game files belong to a different build. Your files were preserved."); }
+    }
+    public static final class StorageException extends IOException {
+        StorageException() { super("There is not enough free storage to prepare this game."); }
+    }
+    public static final class Result {
+        public final int files, copied, reused;
+        public final long bytesCopied;
+        Result(int files, int copied, long bytesCopied) {
+            this.files = files;
+            this.copied = copied;
+            this.reused = files - copied;
+            this.bytesCopied = bytesCopied;
+        }
+    }
+
+    private static final Space REAL_SPACE = new Space() {
+        @Override public long available(Path root) throws IOException {
+            // Android's Files.getFileStore() always throws SecurityException.
+            return root.toFile().getUsableSpace();
+        }
+        @Override public boolean same(Path first, Path second) {
+            // Emulated external storage may share internal storage even across mount IDs.
+            // Conservatively budget both writes together when both roots need data.
+            return true;
+        }
+    };
+
+    public static Result install(Path internalDirectory, Path externalCache, AssetIndex index,
+            Source source, Cancellation cancellation, Progress progress) throws IOException {
+        return install(internalDirectory, externalCache, index, source, cancellation, progress, REAL_SPACE);
+    }
+
+    static Result install(Path internalDirectory, Path externalCache, AssetIndex index,
+            Source source, Cancellation cancellation, Progress progress, Space space) throws IOException {
+        if (source == null || index == null || cancellation == null || progress == null || space == null) {
+            throw new IOException("Missing asset preparation configuration.");
+        }
+        Path internal = root(internalDirectory), external = root(externalCache);
+        if (internal.equals(external) || internal.startsWith(external) || external.startsWith(internal)) {
+            throw new IOException("Game storage roots must be separate.");
+        }
+        // Confined to this preparation call: reuse scratch space across thousands of files.
+        byte[] hashBuffer = new byte[HASH_BUFFER_SIZE];
+        List<AssetIndex.Entry> missing = new ArrayList<AssetIndex.Entry>();
+        long internalBytes = 0, externalBytes = 0;
+        int checked = 0;
+        // Complete existing-file verification before writing any new game file.
+        for (AssetIndex.Entry entry : index.entries) {
+            checkCancelled(cancellation);
+            Path target = target(internal, external, entry);
+            if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
+                verify(target, entry, cancellation, hashBuffer);
+            } else {
+                missing.add(entry);
+                if (entry.isGameImage()) internalBytes += entry.bytes;
+                else externalBytes += entry.bytes;
+            }
+            progress.changed("checking", ++checked, index.entries.size());
+        }
+        if (!missing.isEmpty()) {
+            // Only reserved staging names are cleaned; asset and save files are never removed.
+            for (AssetIndex.Entry entry : missing) {
+                checkCancelled(cancellation);
+                Path target = target(internal, external, entry);
+                Path stage = temporary(target, entry);
+                if (Files.exists(stage, LinkOption.NOFOLLOW_LINKS)) {
+                    if (!Files.isRegularFile(stage, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Unsafe interrupted import file.");
+                    Files.delete(stage);
+                }
+            }
+            if (internalBytes > 0 && externalBytes > 0 && space.same(internal, external)) {
+                long available = Math.min(space.available(internal), space.available(external));
+                if (available < internalBytes + externalBytes + STORAGE_RESERVE) throw new StorageException();
+            } else if ((internalBytes > 0 && space.available(internal) < internalBytes + STORAGE_RESERVE)
+                    || (externalBytes > 0 && space.available(external) < externalBytes + STORAGE_RESERVE)) {
+                throw new StorageException();
+            }
+        }
+        int written = 0, processed = 0;
+        long bytesWritten = 0;
+        for (AssetIndex.Entry entry : missing) {
+            checkCancelled(cancellation);
+            Path target = target(internal, external, entry);
+            Files.createDirectories(target.getParent());
+            target = target(internal, external, entry);
+            Path stage = temporary(target, entry);
+            // CREATE_NEW prevents following or truncating an unexpected staging path.
+            Files.createFile(stage);
+            try {
+                try (FileChannel channel = FileChannel.open(stage, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS);
+                        InputStream input = source.open(entry.path)) {
+                    OutputStream output = Channels.newOutputStream(channel);
+                    if (input == null || !hash(input, output, entry.bytes, cancellation, hashBuffer).equals(entry.sha256)) {
+                        throw new IOException("Packaged game data is damaged.");
+                    }
+                    output.flush();
+                    channel.force(true);
+                }
+                checkCancelled(cancellation);
+                verify(stage, entry, cancellation, hashBuffer);
+                target = target(internal, external, entry);
+                try {
+                    // Do not use REPLACE_EXISTING or ATOMIC_MOVE: the latter may replace a target.
+                    Files.move(stage, target);
+                    written++;
+                    bytesWritten += entry.bytes;
+                } catch (FileAlreadyExistsException alreadyCreated) {
+                    verify(target, entry, cancellation, hashBuffer);
+                }
+                verify(target, entry, cancellation, hashBuffer);
+                progress.changed("preparing", ++processed, missing.size());
+            } finally {
+                Files.deleteIfExists(stage);
+            }
+        }
+        checkCancelled(cancellation);
+        return new Result(index.entries.size(), written, bytesWritten);
+    }
+
+    static Path root(Path requested) throws IOException {
+        if (requested == null) throw new IOException("Game storage is unavailable.");
+        Path root = requested.toAbsolutePath().normalize();
+        checkAncestors(root);
+        Files.createDirectories(root);
+        if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Invalid game storage directory.");
+        return root;
+    }
+
+    static void checkAncestors(Path path) throws IOException {
+        for (Path ancestor = path; ancestor != null; ancestor = ancestor.getParent()) {
+            if (Files.isSymbolicLink(ancestor)) throw new IOException("Symbolic links are not allowed in game storage.");
+            if (!ancestor.equals(path) && Files.exists(ancestor, LinkOption.NOFOLLOW_LINKS)
+                    && !Files.isDirectory(ancestor, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Game storage parent is not a directory.");
+        }
+    }
+
+    private static Path target(Path internal, Path external, AssetIndex.Entry entry) throws IOException {
+        if (!AssetIndex.validPath(entry.path)) throw new IOException("Invalid game asset path.");
+        Path base = entry.isGameImage() ? internal : external;
+        Path target = base.resolve(entry.path).normalize();
+        if (!target.startsWith(base) || target.equals(base)) throw new IOException("Game asset path escapes storage.");
+        checkAncestors(target);
+        return target;
+    }
+
+    private static Path temporary(Path target, AssetIndex.Entry entry) {
+        return target.resolveSibling(".gos-import-" + entry.sha256 + ".part");
+    }
+
+    private static void verify(Path path, AssetIndex.Entry entry, Cancellation cancellation, byte[] hashBuffer) throws IOException {
+        if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) || Files.size(path) != entry.bytes) throw new ExistingDataException();
+        try (InputStream input = Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS)) {
+            if (!hash(input, null, entry.bytes, cancellation, hashBuffer).equals(entry.sha256)) throw new ExistingDataException();
+        }
+    }
+
+    static String hash(InputStream input, OutputStream output, long expected, Cancellation cancellation) throws IOException {
+        return hash(input, output, expected, cancellation, new byte[HASH_BUFFER_SIZE]);
+    }
+
+    private static String hash(InputStream input, OutputStream output, long expected, Cancellation cancellation, byte[] buffer) throws IOException {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            long count = 0;
+            int bytes;
+            while (true) {
+                checkCancelled(cancellation);
+                bytes = input.read(buffer);
+                if (bytes == -1) break;
+                if (bytes == 0) continue;
+                if (bytes > expected - count) throw new IOException("Packaged game data exceeds its declared size.");
+                count += bytes;
+                digest.update(buffer, 0, bytes);
+                if (output != null) output.write(buffer, 0, bytes);
+            }
+            if (count != expected) throw new IOException("Packaged game data is truncated.");
+            byte[] hash = digest.digest();
+            char[] result = new char[hash.length * 2];
+            char[] digits = "0123456789abcdef".toCharArray();
+            for (int i = 0; i < hash.length; i++) {
+                result[2 * i] = digits[(hash[i] & 255) >>> 4];
+                result[2 * i + 1] = digits[hash[i] & 15];
+            }
+            return new String(result);
+        } catch (NoSuchAlgorithmException impossible) { throw new IOException("SHA-256 is unavailable.", impossible); }
+    }
+
+    static void checkCancelled(Cancellation cancellation) throws InterruptedIOException {
+        if (cancellation.isCancelled() || Thread.currentThread().isInterrupted()) throw new InterruptedIOException("Game preparation was cancelled.");
+    }
+
+    private AssetBootstrap() { }
+}

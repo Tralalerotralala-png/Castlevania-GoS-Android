@@ -1,0 +1,48 @@
+# Castlevania: Grimoire of Souls (Android ARM64) — v1.0.0 Release Notes
+
+> **You need your own copy of the game:** the unmodified **iOS 1.4.2** `.ipa`.
+> This release contains **source code, build tools, and the portable Windows `GoSSetup.exe` utility only**. No Konami game assets, original iOS binaries, Unity runtime distributions, or save data are included. You must supply your own lawfully obtained iOS 1.4.2 IPA alongside a trusted local build provider manifest to build an APK locally.
+
+---
+
+## What's in `v1.0.0`
+
+* **Fully Offline with Restored Store:** The game's server is emulated locally inside the port—no account or network connection needed. The in-game store, summons, roster, quests, and upgrades are all restored and playable offline.
+* **Native OpenGL ES 3.0 SPFX Particle Engine:** Replaces the stub effects plugin with the full recompiled SPFX runtime running directly on Unity's GLES 3.0 context (`0` GL compile/link errors).
+* **Open & Foggy-Stage Flicker Eliminated:**
+  * Upgraded all **168/168** SPFX ARM64 exclusive-atomic sites (`ldxr`/`ldaxr`/`stxr`/`stlxr`/`clrex`) to thread-local hardware CAS (`spfx_exclusive_monitor.h`), eliminating multi-core worker races under continuous mist and fog emitters.
+  * Added a GLES 3.0 `GL_TEXTURE_MAX_LEVEL` mipmap-completeness guard (`spfx_mipmap_guard.h`) so level-0 SPFX fog and distortion textures never sample solid black on mobile GPUs.
+  * Added a cached 2-stage GLES 3.0 MSAA-resolve + HDR/sRGB-to-`GL_RGBA8` framebuffer copy path (`spfx_color_source.h`), guest VAO-0 sandboxing + 8-bit `GLboolean` masking + full `SaveGl`/`RestoreGl` state isolation (`ios142_gl_isolation.py`), and link-time uniform caching (`spfx_parameter_pair.h`).
+* **GLES 3.0 Shader Pipeline Parity (`S-1`–`S-8`):** Hardware-tier VS/FS pairing, fail-closed pass preflight, `#version 300 es` `UNITY_LOCATION`, preserved texel offsets and 3D `ivec3` `texelFetch`, cascaded matrix array layout, NaN/Inf-safe shader math guards, and PostProcessing Y-flip / local qualifier fixes.
+* **Locked Native 60 Hz Presentation:** Display-mode pacing (`preferredDisplayModeId`, `preferredRefreshRate`, and Android 11+ `Surface.setFrameRate`) keeps combat and frame timing consistent at 60 fps.
+* **4 KiB & 16 KiB Android Page-Size Ready:** All packaged `arm64-v8a` native libraries pass both 4 KiB and 16 KiB `PT_LOAD` ELF alignment and `DT_NEEDED` dependency closure checks (`minSdk 26`).
+* **Save-Safe First-Launch Importer:** `BootstrapActivity` verifies SHA-256 payload hashes into app-scoped storage before launching Unity, updates missing files only, and preserves existing local saves across same-signer updates.
+* **Retro Gothic Pixel-Art `GoSSetup.exe` (`v1.0.0`):**
+  * Focused cleanly on **iOS 1.4.2**.
+  * Original 16-bit procedural pixel-art desktop UI (castle battlement header with flickering sconces, 3-stage HUD tracker, Grimoire drop zone, segmented vitality progress gauge, and DPI-aware non-clipping layout).
+
+---
+
+## Supported Donor Contract (iOS 1.4.2)
+
+| Field | Pinned Value |
+| :--- | :--- |
+| Supported Version | `1.4.2` (IL2CPP metadata v27, Unity `2020.3.30f1`) |
+| `UnityFramework` SHA-256 | `f331e11ebefafb926135003a1b101b23bbd2ec278f586ffbe1a0be23301c1ffb` |
+| `global-metadata.dat` SHA-256 | `d24ac3c50cdcef981d69519ef7f695be39763472495708efcbee5a6cf8df3250` |
+| Android Package ID | `org.gosrecomp.android` (ARM64 `arm64-v8a`, `minSdk 26`) |
+
+---
+
+## Known Issues
+
+* **Bluetooth Headphone BGM Routing:** Connecting Bluetooth headphones mid-session can pause background music while sound effects continue playing. Workaround: connect Bluetooth headphones before launching the game.
+* **Wider Hardware & Late-Campaign Coverage:** Broader cross-GPU validation and late-campaign regression checks are ongoing.
+* **ComputeShader Parity:** The 12 Metal-only PostProcessing `ComputeShader` assets remain deferred unless a later stage requires GLES 3.1 compute translation.
+* **Setup Provider Scope:** `GoSSetup-Windows-x64-preview.zip` includes clean-room setup tooling only; users supply a trusted local provider manifest alongside their own lawfully obtained iOS 1.4.2 IPA.
+
+---
+
+## Credits & Legal
+
+Independent fan project based on [GoSRecomp by BLSNCVS](https://github.com/BLSNCVS/Castlevania-Grimoire-of-Souls-Recomp) (MIT License). Not affiliated with or endorsed by Konami, Apple, or Unity. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for component and license attributions.

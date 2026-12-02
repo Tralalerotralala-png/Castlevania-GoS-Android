@@ -1,0 +1,99 @@
+name: Android ARM64 Unity bridge and diagnostic (non-playable)
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install pinned Android SDK/NDK/CMake
+        run: |
+          sdkmanager 'platforms;android-30' 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
+          sdkmanager --list_installed
+      - name: Linux-host parser build and tests (not a device test)
+        run: |
+          cmake -S tests -B build-host -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-host
+          ctest --test-dir build-host --output-on-failure
+      - name: G3 safe synthetic source and virtual-slot tests (no private original files)
+        run: |
+          python3 -m unittest discover -s tests -p 'test_ios141_source_contract.py' -v
+          python3 -m unittest discover -s tests -p 'test_ios141_virtual_slot.py' -v
+          python3 -m unittest discover -s tests -p 'test_ios141_codegen_module.py' -v
+          python3 -m unittest discover -s tests -p 'test_ios141_active_input.py' -v
+          python3 -m unittest discover -s tests -p 'test_ios141_button_registry_graph.py' -v
+          python3 -m unittest discover -s tests -p 'test_ios141_generic_helpers.py' -v
+          python3 -m unittest discover -s tests -p 'test_ios141_registry_storage.py' -v
+          python3 -m unittest discover -s tests -p 'test_ios141_mobile_button_lifecycle.py' -v
+          python3 -m unittest discover -s tests -p 'test_ios141_mobile_methodrefs.py' -v
+          python3 -m unittest discover -s tests -p 'test_gen_target_icall_imports.py' -v
+          python3 -m unittest discover -s tools -p 'test_hud_orientation.py' -v
+      - name: Standalone importer and manifest regressions (synthetic assets only)
+        run: |
+          python3 android/bootstrap/tests/run_host_tests.py
+          python3 -m unittest discover -s tests -p 'test_bootstrap_manifest.py' -v
+      - name: Compile private launcher source against Android SDK 30 and 35
+        run: |
+          for api in 30 35; do
+            output="build-evidence/local-launcher/sdk${api}"
+            platform="$ANDROID_HOME/platforms/android-${api}/android.jar"
+            mkdir -p "$output/classes" "$output/dex"
+            javac --release 8 -encoding UTF-8 -classpath "$platform" -d "$output/classes" \
+              tools/local_checkpoint/*.java \
+              android/bootstrap/src/main/java/org/gosrecomp/bootstrap/GameRuntimePolicy.java \
+              android/bootstrap/src/main/java/org/gosrecomp/bootstrap/ResumeWatchdog.java \
+              android/bootstrap/src/main/java/org/gosrecomp/bootstrap/AssetIndex.java
+            jar cf "$output/launcher.jar" -C "$output/classes" .
+            "$ANDROID_HOME/build-tools/35.0.0/d8" --release --min-api 26 --lib "$platform" \
+              --output "$output/dex" "$output/launcher.jar"
+          done
+      - name: Compile opt-in first-launch importer against Android SDK
+        run: gradle -p android --no-daemon :android-bootstrap:assembleDebug
+      - name: Actual Gradle NDK/CMake build and real APK/AAR static evidence
+        run: bash tools/build_all.sh
+      - name: Stage compiled Unity 2020.3.30f1 Android host import (NOT a Unity Editor build)
+        run: |
+          python3 tools/prepare_unity_host.py --aar android/bridge/build/outputs/aar/unity-host-plugin-debug.aar --project android/sample --report build-evidence/unity-host-staging.json
+          python3 -m unittest discover -s tests -p 'test_unity_host_staging.py' -v
+          python3 -m unittest discover -s tests -p 'test_unity2020_toolchain.py' -v
+          python3 -m unittest discover -s tests -p 'test_device_smoke.py' -v
+          python3 -m unittest discover -s tests -p 'test_device_acceptance.py' -v
+          python3 -m unittest discover -s tests -p 'test_unity_export.py' -v
+          python3 -m unittest discover -s tests -p 'test_unity_bridge_export.py' -v
+          python3 -m unittest discover -s tests -p 'test_unity_export_apk.py' -v
+          python3 -m unittest discover -s tests -p 'test_packaged_unity_native.py' -v
+          python3 -m unittest discover -s tests -p 'test_unity_native_deps.py' -v
+          python3 -m unittest discover -s tests -p 'test_jni_surface.py' -v
+      - name: Upload AAR APKs and failure evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gos-arm64-android-ci-evidence
+          if-no-files-found: warn
+          retention-days: 14
+          path: |
+            android/bootstrap/build/outputs/aar/*.aar
+            android/bridge/build/outputs/aar/*.aar
+            android/app/build/outputs/apk/debug/*.apk
+            android/app/build/outputs/apk/androidTest/debug/*.apk
+            android/app/build/outputs/logs/**
+            **/output-metadata.json
+            build-evidence/**
+            android/sample/Assets/Plugins/Android/libs/*.aar

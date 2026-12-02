@@ -1,0 +1,30 @@
+--- a/gos_original_image_provider.py
++++ b/gos_original_image_provider.py
+@@ -593,5 +593,5 @@
+         dst = data_out / rel
+         if rel in core_shader_rels:
+-            flip_uber = rel == "globalgamemanagers.assets"
++            flip_uber = False  # Match the upright ARM64 reference shader.
+             data_items.append(
+                 WorkItem(
+@@ -677,5 +677,5 @@
+             def _process_ab(it: WorkItem, hub_uber: bool = is_hub_uber, rel_key: str = rel) -> None:
+                 src_p, out_p = it.inputs[0], it.outputs[0]
+-                key_str = f"{rel_key}|{digest(src_p)}|{script_fp}|hub={int(hub_uber)}"
++                key_str = f"{rel_key}|{digest(src_p)}|{script_fp}|hub={int(hub_uber)}" + ("|orientation=reference" if hub_uber else "")
+                 cas_key = hashlib.sha256(key_str.encode("utf-8")).hexdigest()
+                 cas_file = ab_cas / f"{cas_key}.bin"
+@@ -691,5 +691,5 @@
+                 try:
+                     if _has_metal_shaders(src_p) or hub_uber:
+-                        _convert_asset_or_bundle_gles3(src_p, tmp_out, flip_uber=hub_uber)
++                        _convert_asset_or_bundle_gles3(src_p, tmp_out)
+                     else:
+                         _patch_bundle_or_asset_target_platform(src_p, tmp_out)
+@@ -710,5 +710,5 @@
+                     [dst],
+                     _process_ab,
+-                    params={"plat": TARGET_ANDROID, "hub_uber": is_hub_uber},
++                    params={"plat": TARGET_ANDROID, "hub_uber": is_hub_uber, **({"orientation": "reference"} if is_hub_uber else {})},
+                     toolchain_fingerprint=script_fp,
+                 )
