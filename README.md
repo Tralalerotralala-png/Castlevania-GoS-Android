@@ -49,6 +49,12 @@ This project brings the complete, self-contained **iOS 1.4.2** edition natively 
    - Plug your phone into your PC with a USB cable and tap **Allow** on the phone's USB debugging prompt.
    - In `GoSSetup.exe`, click **Refresh**, pick your phone from the dropdown, and click **Install**. Your existing saves and app data are never wiped.
 
+### Option B: Build Directly on Your Android Phone (No PC Needed)
+1. Download **`GoSBuilder-Android-1.0.0-arm64.apk`** from the [**Releases**](../../releases) page directly on your phone (Android 8.0+ ARM64, ~5 GB free space recommended during conversion) and install it.
+2. Open **GoSRecomp Builder**, tap **1. Select iOS 1.4.2 .ipa**, and pick your unmodified **iOS 1.4.2** `.ipa` file.
+3. Tap **2. Build GoSRecomp.apk** and wait a few minutes while it converts your game assets/shaders locally and signs the APK with your phone's local key.
+4. Tap **3. Install GoSRecomp.apk** when finished (allow "Install unknown apps" for GoSRecomp Builder if prompted).
+
 ## Status
 
 The story, hub, quests, in-game store, summons, roster, upgrades, and particle effects run on ARM64 Android hardware. Known items still being tracked:

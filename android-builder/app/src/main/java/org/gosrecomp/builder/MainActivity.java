@@ -1,0 +1,366 @@
+package org.gosrecomp.builder;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.content.res.AssetFileDescriptor;
+import android.database.Cursor;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.provider.OpenableColumns;
+import android.provider.Settings;
+import android.util.Log;
+import android.view.Gravity;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import androidx.core.content.FileProvider;
+import com.chaquo.python.PyObject;
+import com.chaquo.python.Python;
+import com.chaquo.python.android.AndroidPlatform;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public class MainActivity extends Activity {
+    private static final String TAG = "GoSBuilder";
+    private static final int REQ_PICK_IPA = 1001;
+    private static final String RUNTIME_ASSET = "runtime/android-runtime.zip";
+
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private Uri selectedIpaUri;
+    private File builtApkFile;
+    private volatile boolean busy = false;
+
+    private TextView ipaLabel;
+    private TextView statusLabel;
+    private ProgressBar progressBar;
+    private Button pickButton;
+    private Button buildButton;
+    private Button installButton;
+
+    public interface ProgressCallback {
+        void onProgress(double fraction, String message);
+    }
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        if (!Python.isStarted()) {
+            Python.start(new AndroidPlatform(this));
+        }
+
+        buildUi();
+        checkBuiltApk();
+        runStartupSelfCheck();
+    }
+
+    private void buildUi() {
+        int bg = Color.parseColor("#12101A");
+        int cardBg = Color.parseColor("#211C2D");
+        int gold = Color.parseColor("#D4AF37");
+        int crimson = Color.parseColor("#8B1E2D");
+        int emerald = Color.parseColor("#2A7B52");
+        int text = Color.parseColor("#F2ECE1");
+        int muted = Color.parseColor("#A79FB5");
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(bg);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(20), dp(28), dp(20), dp(28));
+        scroll.addView(root);
+
+        TextView title = new TextView(this);
+        title.setText("GoSRecomp · Android Builder");
+        title.setTextColor(gold);
+        title.setTextSize(22);
+        title.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        title.setGravity(Gravity.CENTER_HORIZONTAL);
+        root.addView(title);
+
+        TextView subtitle = new TextView(this);
+        subtitle.setText("On-Device iOS 1.4.2 -> Android ARM64 APK Builder");
+        subtitle.setTextColor(muted);
+        subtitle.setTextSize(13);
+        subtitle.setGravity(Gravity.CENTER_HORIZONTAL);
+        subtitle.setPadding(0, dp(4), 0, dp(20));
+        root.addView(subtitle);
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(16), dp(16), dp(16), dp(16));
+        GradientDrawable cardDrawable = new GradientDrawable();
+        cardDrawable.setColor(cardBg);
+        cardDrawable.setCornerRadius(dp(8));
+        cardDrawable.setStroke(dp(1), gold);
+        card.setBackground(cardDrawable);
+        root.addView(card);
+
+        ipaLabel = new TextView(this);
+        ipaLabel.setText("Step 1: Select your unmodified iOS 1.4.2 .ipa file.");
+        ipaLabel.setTextColor(text);
+        ipaLabel.setTextSize(14);
+        ipaLabel.setPadding(0, 0, 0, dp(12));
+        card.addView(ipaLabel);
+
+        pickButton = makeButton("1. Select iOS 1.4.2 .ipa", Color.parseColor("#352E47"), gold);
+        pickButton.setOnClickListener(v -> pickIpa());
+        card.addView(pickButton);
+
+        progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progressBar.setMax(1000);
+        progressBar.setProgress(0);
+        LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(18)
+        );
+        pbLp.setMargins(0, dp(16), 0, dp(8));
+        progressBar.setLayoutParams(pbLp);
+        card.addView(progressBar);
+
+        statusLabel = new TextView(this);
+        statusLabel.setText("Ready. Select an iOS 1.4.2 .ipa to begin.");
+        statusLabel.setTextColor(muted);
+        statusLabel.setTextSize(13);
+        statusLabel.setPadding(0, 0, 0, dp(16));
+        card.addView(statusLabel);
+
+        buildButton = makeButton("2. Build GoSRecomp.apk", crimson, text);
+        buildButton.setEnabled(false);
+        buildButton.setOnClickListener(v -> startBuild());
+        card.addView(buildButton);
+
+        LinearLayout.LayoutParams instLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        instLp.setMargins(0, dp(12), 0, 0);
+        installButton = makeButton("3. Install GoSRecomp.apk", emerald, text);
+        installButton.setLayoutParams(instLp);
+        installButton.setEnabled(false);
+        installButton.setOnClickListener(v -> installBuiltApk());
+        card.addView(installButton);
+
+        TextView note = new TextView(this);
+        note.setText("Runs completely offline on your phone. Requires ~5 GB free space during conversion.");
+        note.setTextColor(muted);
+        note.setTextSize(12);
+        note.setGravity(Gravity.CENTER_HORIZONTAL);
+        note.setPadding(0, dp(18), 0, 0);
+        root.addView(note);
+
+        setContentView(scroll);
+    }
+
+    private Button makeButton(String label, int bg, int fg) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setTextColor(fg);
+        b.setAllCaps(false);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        GradientDrawable gd = new GradientDrawable();
+        gd.setColor(bg);
+        gd.setCornerRadius(dp(6));
+        b.setBackground(gd);
+        b.setPadding(dp(14), dp(12), dp(14), dp(12));
+        return b;
+    }
+
+    private int dp(int v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+
+    private void runStartupSelfCheck() {
+        executor.execute(() -> {
+            try {
+                PyObject mod = Python.getInstance().getModule("gos_android_ondevice");
+                String res = mod.callAttr("self_check").toString();
+                Log.i(TAG, "python_self_check=" + res);
+            } catch (Throwable t) {
+                Log.e(TAG, "python_self_check failed", t);
+                runOnUiThread(() -> statusLabel.setText("Startup error: " + t.getMessage()));
+            }
+        });
+    }
+
+    private File outputApkPath() {
+        File dir = getExternalFilesDir(null);
+        if (dir == null) {
+            dir = getFilesDir();
+        }
+        return new File(dir, "GoSRecomp.apk");
+    }
+
+    private void checkBuiltApk() {
+        File candidate = outputApkPath();
+        if (candidate.isFile() && candidate.length() > 1024 * 1024) {
+            builtApkFile = candidate;
+            installButton.setEnabled(true);
+        }
+    }
+
+    private void pickIpa() {
+        if (busy) return;
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        startActivityForResult(intent, REQ_PICK_IPA);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_PICK_IPA && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            selectedIpaUri = data.getData();
+            String name = displayName(selectedIpaUri);
+            ipaLabel.setText("Selected: " + name);
+            buildButton.setEnabled(true);
+            statusLabel.setText("IPA selected. Tap Build GoSRecomp.apk (4-8 min).");
+        }
+    }
+
+    private String displayName(Uri uri) {
+        try (Cursor c = getContentResolver().query(uri, null, null, null, null)) {
+            if (c != null && c.moveToFirst()) {
+                int idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (idx >= 0) return c.getString(idx);
+            }
+        } catch (Throwable ignored) {}
+        return uri.getLastPathSegment();
+    }
+
+    private void setBusy(boolean active) {
+        busy = active;
+        runOnUiThread(() -> {
+            pickButton.setEnabled(!active);
+            buildButton.setEnabled(!active && selectedIpaUri != null);
+            installButton.setEnabled(!active && builtApkFile != null && builtApkFile.isFile());
+            if (active) {
+                getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            } else {
+                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            }
+        });
+    }
+
+    private void startBuild() {
+        if (busy || selectedIpaUri == null) return;
+        setBusy(true);
+        progressBar.setProgress(10);
+        statusLabel.setText("Preparing local workspace…");
+
+        executor.execute(() -> {
+            try {
+                File runtimeFile = extractRuntimeAssetIfNeeded();
+                File donorCopy = copyUriToCache(selectedIpaUri);
+                File unsignedApk = new File(getCacheDir(), "game-unsigned.apk");
+                File signedApk = outputApkPath();
+
+                PyObject mod = Python.getInstance().getModule("gos_android_ondevice");
+                ProgressCallback cb = (fraction, message) -> runOnUiThread(() -> {
+                    progressBar.setProgress(Math.max(0, Math.min(1000, (int) Math.round(fraction * 1000.0))));
+                    statusLabel.setText(message);
+                });
+
+                mod.callAttr(
+                        "build_from_ipa",
+                        donorCopy.getAbsolutePath(),
+                        runtimeFile.getAbsolutePath(),
+                        new File(getFilesDir(), "work").getAbsolutePath(),
+                        unsignedApk.getAbsolutePath(),
+                        cb
+                );
+
+                donorCopy.delete();
+                runOnUiThread(() -> {
+                    progressBar.setProgress(960);
+                    statusLabel.setText("Signing GoSRecomp.apk with your persistent local key…");
+                });
+                LocalApkSigner.sign(this, unsignedApk, signedApk);
+                unsignedApk.delete();
+
+                builtApkFile = signedApk;
+                runOnUiThread(() -> {
+                    progressBar.setProgress(1000);
+                    statusLabel.setText("Ready! Built & signed GoSRecomp.apk. Tap Step 3 to install.");
+                });
+            } catch (Throwable t) {
+                Log.e(TAG, "Build failed", t);
+                runOnUiThread(() -> statusLabel.setText("Build error: " + t.getMessage()));
+            } finally {
+                setBusy(false);
+            }
+        });
+    }
+
+    private File extractRuntimeAssetIfNeeded() throws Exception {
+        File out = new File(getFilesDir(), "runtime/android-runtime.zip");
+        out.getParentFile().mkdirs();
+        long assetLen = -1;
+        try (AssetFileDescriptor afd = getAssets().openFd(RUNTIME_ASSET)) {
+            assetLen = afd.getLength();
+        } catch (Throwable ignored) {}
+        if (out.isFile() && assetLen > 0 && out.length() == assetLen) {
+            return out;
+        }
+        runOnUiThread(() -> statusLabel.setText("Unpacking bundled Android runtime…"));
+        File tmp = new File(out.getParentFile(), "android-runtime.zip.tmp");
+        try (InputStream in = getAssets().open(RUNTIME_ASSET);
+             FileOutputStream fos = new FileOutputStream(tmp)) {
+            byte[] buf = new byte[1024 * 1024];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                fos.write(buf, 0, n);
+            }
+        }
+        if (out.exists()) out.delete();
+        if (!tmp.renameTo(out)) {
+            throw new IllegalStateException("Could not write runtime archive.");
+        }
+        return out;
+    }
+
+    private File copyUriToCache(Uri uri) throws Exception {
+        runOnUiThread(() -> statusLabel.setText("Copying selected IPA into app cache…"));
+        File dst = new File(getCacheDir(), "donor.ipa");
+        try (InputStream in = getContentResolver().openInputStream(uri);
+             FileOutputStream fos = new FileOutputStream(dst)) {
+            if (in == null) throw new IllegalStateException("Cannot open selected IPA.");
+            byte[] buf = new byte[1024 * 1024];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                fos.write(buf, 0, n);
+            }
+        }
+        return dst;
+    }
+
+    private void installBuiltApk() {
+        if (builtApkFile == null || !builtApkFile.isFile()) return;
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            Intent perm = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + getPackageName()));
+            startActivity(perm);
+            statusLabel.setText("Allow unknown app installs for GoSRecomp Builder, then tap Step 3 again.");
+            return;
+        }
+        Uri apkUri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", builtApkFile);
+        Intent intent = new Intent(Intent.ACTION_VIEW);
+        intent.setDataAndType(apkUri, "application/vnd.android.package-archive");
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        startActivity(intent);
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        executor.shutdownNow();
+    }
+}
