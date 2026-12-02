@@ -1,7 +1,16 @@
 # Castlevania: Grimoire of Souls (Android ARM64) — v1.0.0 Release Notes
 
 > **You need your own copy of the game:** the unmodified **iOS 1.4.2** `.ipa`.
-> This release contains **source code, build tools, and the portable Windows `GoSSetup.exe` utility only**. No Konami game assets, original iOS binaries, Unity runtime distributions, or save data are included. You must supply your own lawfully obtained iOS 1.4.2 IPA alongside a trusted local build provider manifest to build an APK locally.
+> This release contains **source code, build tools, and the portable Windows `GoSSetup.exe` setup utility only**. No Konami game assets, original iOS binaries, Unity runtime distributions, or save data are included.
+
+---
+
+## How to use this release
+
+1. Download **`GoSSetup-Windows-x64-preview.zip`** below and extract it into a new, empty folder on your Windows 10/11 PC.
+2. Open **`GoSSetup.exe`** (wait a few seconds for startup).
+3. Drag and drop your own unmodified **iOS 1.4.2** `.ipa` onto the window and click **Check game file** to verify it locally on your PC.
+4. *(Note on building the APK)*: `GoSSetup.exe` currently ships as the **setup & file-verification tool**—the separate companion builder package required to turn the `.ipa` into a playable `.apk` is not bundled in this download yet (developers can see `BUILDING.md` for local source setup).
 
 ---
 
@@ -23,9 +32,9 @@
 
 ---
 
-## Supported Donor Contract (iOS 1.4.2)
+## Supported Game File (iOS 1.4.2)
 
-| Field | Pinned Value |
+| Field | Expected Value |
 | :--- | :--- |
 | Supported Version | `1.4.2` (IL2CPP metadata v27, Unity `2020.3.30f1`) |
 | `UnityFramework` SHA-256 | `f331e11ebefafb926135003a1b101b23bbd2ec278f586ffbe1a0be23301c1ffb` |
@@ -39,7 +48,7 @@
 * **Bluetooth Headphone BGM Routing:** Connecting Bluetooth headphones mid-session can pause background music while sound effects continue playing. Workaround: connect Bluetooth headphones before launching the game.
 * **Wider Hardware & Late-Campaign Coverage:** Broader cross-GPU validation and late-campaign regression checks are ongoing.
 * **ComputeShader Parity:** The 12 Metal-only PostProcessing `ComputeShader` assets remain deferred unless a later stage requires GLES 3.1 compute translation.
-* **Setup Provider Scope:** `GoSSetup-Windows-x64-preview.zip` includes clean-room setup tooling only; users supply a trusted local provider manifest alongside their own lawfully obtained iOS 1.4.2 IPA.
+* **Setup Tool Scope:** `GoSSetup-Windows-x64-preview.zip` currently checks your iOS 1.4.2 `.ipa` and handles signing/USB installation, but does not bundle the separate companion builder package needed to compile a playable `.apk` yet.
 
 ---
 
