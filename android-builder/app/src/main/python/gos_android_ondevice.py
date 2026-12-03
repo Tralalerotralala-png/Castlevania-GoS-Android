@@ -18,6 +18,7 @@ import types
 import unicodedata
 import uuid
 import zipfile
+import zlib
 
 for _opt in (
     "etcpak",
@@ -112,7 +113,11 @@ def _extract_verified_ipa(ipa_path: Path, app_out: Path) -> tuple[Path, Path]:
             if not sub:
                 continue
             # Only extract files actually needed for APK packaging.
-            if not (sub.startswith("Data/") or sub == "Frameworks/UnityFramework.framework/UnityFramework"):
+            if not (
+                sub.startswith("Data/")
+                or sub == "Frameworks/UnityFramework.framework/UnityFramework"
+                or sub in ("AppIcon76x76@2x~ipad.png", "AppIcon60x60@2x.png")
+            ):
                 continue
             dst = app_out / sub
             dst.parent.mkdir(parents=True, exist_ok=True)
@@ -338,6 +343,98 @@ def _process_ab_cached(src: Path, dst: Path, rel_key: str, ab_cas: Path, script_
     dst.write_bytes(out_bytes)
 
 
+def _png_chunk(ctype: bytes, data: bytes) -> bytes:
+    return struct.pack(">I", len(data)) + ctype + data + struct.pack(">I", zlib.crc32(ctype + data) & 0xFFFFFFFF)
+
+
+def _cgbi_to_png_bytes(raw: bytes) -> bytes:
+    """Convert Apple CgBI PNG bytes into a standard RGBA PNG (returns non-CgBI PNG unchanged)."""
+    if raw[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError("Invalid PNG header")
+    pos, is_cgbi, w, h, bit_depth, color_type = 8, False, 0, 0, 0, 0
+    idat = bytearray()
+    while pos + 8 <= len(raw):
+        length, ctype = struct.unpack(">I4s", raw[pos : pos + 8])
+        cdata = raw[pos + 8 : pos + 8 + length]
+        pos += 12 + length
+        if ctype == b"CgBI":
+            is_cgbi = True
+        elif ctype == b"IHDR":
+            w, h, bit_depth, color_type, _, _, interlace = struct.unpack(">IIBBBBB", cdata)
+            if bit_depth != 8 or interlace != 0:
+                raise ValueError(f"Unsupported PNG format depth={bit_depth} interlace={interlace}")
+        elif ctype == b"IDAT":
+            idat.extend(cdata)
+        elif ctype == b"IEND":
+            break
+    if not is_cgbi:
+        return raw
+    bpp = 4 if color_type == 6 else (3 if color_type == 2 else None)
+    if bpp is None:
+        raise ValueError(f"Unsupported CgBI color_type={color_type}")
+    decomp = zlib.decompressobj(-15).decompress(bytes(idat))
+    stride = w * bpp
+    if len(decomp) != (stride + 1) * h:
+        raise ValueError("Corrupt CgBI scanline stream")
+    prev = bytearray(stride)
+    out_scanlines = bytearray()
+    in_pos = 0
+    for _ in range(h):
+        ftype = decomp[in_pos]
+        in_pos += 1
+        row = bytearray(decomp[in_pos : in_pos + stride])
+        in_pos += stride
+        if ftype == 1:
+            for i in range(bpp, stride):
+                row[i] = (row[i] + row[i - bpp]) & 0xFF
+        elif ftype == 2:
+            for i in range(stride):
+                row[i] = (row[i] + prev[i]) & 0xFF
+        elif ftype == 3:
+            for i in range(stride):
+                a = row[i - bpp] if i >= bpp else 0
+                row[i] = (row[i] + ((a + prev[i]) >> 1)) & 0xFF
+        elif ftype == 4:
+            for i in range(stride):
+                a = row[i - bpp] if i >= bpp else 0
+                b = prev[i]
+                c = prev[i - bpp] if i >= bpp else 0
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+                row[i] = (row[i] + pr) & 0xFF
+        elif ftype != 0:
+            raise ValueError(f"Unsupported PNG filter={ftype}")
+        prev = row
+        out_scanlines.append(0)
+        rgba_row = bytearray(w * 4)
+        out_i = 0
+        for i in range(0, stride, bpp):
+            b, g, r = row[i], row[i + 1], row[i + 2]
+            a = row[i + 3] if bpp == 4 else 255
+            if 0 < a < 255:
+                r = min(255, (r * 255 + (a >> 1)) // a)
+                g = min(255, (g * 255 + (a >> 1)) // a)
+                b = min(255, (b * 255 + (a >> 1)) // a)
+            rgba_row[out_i : out_i + 4] = bytes((r, g, b, a))
+            out_i += 4
+        out_scanlines.extend(rgba_row)
+
+    ihdr = struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)
+    idat_out = zlib.compress(bytes(out_scanlines), level=6)
+    return b"\x89PNG\r\n\x1a\n" + _png_chunk(b"IHDR", ihdr) + _png_chunk(b"IDAT", idat_out) + _png_chunk(b"IEND", b"")
+
+
+def _donor_icon_png(app_dir: Path) -> bytes | None:
+    donor_icon = next(
+        (app_dir / name for name in ("AppIcon76x76@2x~ipad.png", "AppIcon60x60@2x.png") if (app_dir / name).is_file()),
+        None,
+    )
+    if donor_icon is None:
+        return None
+    return _cgbi_to_png_bytes(donor_icon.read_bytes())
+
+
 def _should_store(arcname: str) -> bool:
     low = arcname.lower()
     return low.endswith(STORED_EXTS) or os.path.basename(arcname) in STORED_NAMES
@@ -443,6 +540,7 @@ def build_from_ipa(
                     report(0.18 + 0.62 * (done / total_ab), f"Converted {done}/{total_ab} AssetBundles…")
 
         report(0.84, "Packaging Android APK…")
+        donor_icon_png = _donor_icon_png(app_dir)
         rows: list[str] = []
         import io as _io
 
@@ -450,7 +548,10 @@ def build_from_ipa(
             for info in zbase.infolist():
                 if info.is_dir():
                     continue
-                data = zbase.read(info.filename)
+                if donor_icon_png is not None and info.filename.startswith("res/mipmap-") and info.filename.endswith("/app_icon.png"):
+                    data = donor_icon_png
+                else:
+                    data = zbase.read(info.filename)
                 if _should_store(info.filename):
                     zinfo = _aligned_zipinfo(zout, info.filename, align=4)
                     zout.writestr(zinfo, data)

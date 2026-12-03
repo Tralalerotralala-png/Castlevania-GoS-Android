@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import importlib.util
+import io
 from pathlib import Path
 import struct
 import sys
 import tempfile
 import unittest
 import zipfile
+import zlib
 
 REPO = Path(__file__).resolve().parents[1]
 WIN_BUILDER = REPO / "tools" / "builder" / "gos_builder.py"
@@ -90,6 +92,36 @@ class BuilderPipelineTests(unittest.TestCase):
             wb._validate_request({"schema": 2})
         with self.assertRaises(ValueError):
             wb._validate_request({"schema": 1, "profile_id": "invalid"})
+
+    def test_cgbi_to_png_decodes_premultiplied_bgra(self):
+        if str(ANDROID_PY) not in sys.path:
+            sys.path.insert(0, str(ANDROID_PY))
+        try:
+            ondev = _load_module("gos_android_ondevice", ANDROID_PY / "gos_android_ondevice.py")
+        except ModuleNotFoundError as exc:
+            self.skipTest(f"Optional runtime dependency unavailable: {exc}")
+
+        # Build a 2x1 CgBI PNG: premultiplied BGRA pixel (B=0, G=128, R=255, A=255) and (B=0, G=0, R=128, A=128)
+        raw_scanline = b"\x00" + bytes((0, 128, 255, 255, 0, 0, 128, 128))
+        comp = zlib.compressobj(level=6, wbits=-15)
+        idat = comp.compress(raw_scanline) + comp.flush()
+        cgbi_png = (
+            b"\x89PNG\r\n\x1a\n"
+            + ondev._png_chunk(b"CgBI", b"\x30\x00\x20\x02")
+            + ondev._png_chunk(b"IHDR", struct.pack(">IIBBBBB", 2, 1, 8, 6, 0, 0, 0))
+            + ondev._png_chunk(b"IDAT", idat)
+            + ondev._png_chunk(b"IEND", b"")
+        )
+        out_png = ondev._cgbi_to_png_bytes(cgbi_png)
+        self.assertTrue(out_png.startswith(b"\x89PNG\r\n\x1a\n"))
+        self.assertNotIn(b"CgBI", out_png)
+        # Decompress IDAT from converted PNG and confirm straight RGBA
+        idat_len, ctype = struct.unpack(">I4s", out_png[33:41])
+        self.assertEqual(ctype, b"IDAT")
+        decompressed = zlib.decompress(out_png[41 : 41 + idat_len])
+        self.assertEqual(decompressed[0], 0)
+        self.assertEqual(tuple(decompressed[1:5]), (255, 128, 0, 255))
+        self.assertEqual(tuple(decompressed[5:9]), (255, 0, 0, 128))
 
 
 if __name__ == "__main__":
