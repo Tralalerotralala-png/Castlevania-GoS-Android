@@ -629,8 +629,8 @@ def build_apk(req: dict, provider_dir: Path, progress_path: Path | None) -> Path
             package_id=PUBLIC_PACKAGE,
             profile_id=SUPPORTED_PROFILE,
             app_dir=app_dir,
-            version_code=str(req.get("version_code", "100")),
-            version_name=str(req.get("version_name", "1.0.0")),
+            version_code=str(req.get("version_code", "101")),
+            version_name=str(req.get("version_name", "1.0.1")),
         )
 
         _write_progress(progress_path, 0.90, "Packaging self-contained Android APK…")

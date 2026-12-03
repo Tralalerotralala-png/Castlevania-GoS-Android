@@ -33,7 +33,7 @@ This project brings the complete, self-contained **iOS 1.4.2** edition natively 
 ### Steps
 1. **Download the Windows setup & builder package:**
    - Open the [**Releases**](../../releases) page on GitHub.
-   - Download **`GoSRecomp-Android-1.0.0-Windows-x64.zip`** (do **not** download "Source code" unless you are a developer building from source).
+   - Download **`GoSRecomp-Android-1.0.1-Windows-x64.zip`** (do **not** download "Source code" unless you are a developer building from source).
    - Right-click the `.zip` file → **Extract All…** into a new, empty folder on your PC (for example, `C:\GoSSetup`). Keep `GoSSetup.exe` and the `providers` folder together in that extracted folder.
 2. **Open `GoSSetup.exe`:**
    - Double-click **`GoSSetup.exe`** inside that extracted folder.
@@ -50,7 +50,7 @@ This project brings the complete, self-contained **iOS 1.4.2** edition natively 
    - In `GoSSetup.exe`, click **Refresh**, pick your phone from the dropdown, and click **Install**. Your existing saves and app data are never wiped.
 
 ### Option B: Build Directly on Your Android Phone (No PC Needed)
-1. Download **`GoSBuilder-Android-1.0.0-arm64.apk`** from the [**Releases**](../../releases) page directly on your phone (Android 8.0+ ARM64, ~5 GB free space recommended during conversion) and install it.
+1. Download **`GoSBuilder-Android-1.0.1-arm64.apk`** from the [**Releases**](../../releases) page directly on your phone (Android 8.0+ ARM64, ~5 GB free space recommended during conversion) and install it.
 2. Open **GoSRecomp Builder**, tap **1. Select iOS 1.4.2 .ipa**, and pick your unmodified **iOS 1.4.2** `.ipa` file.
 3. Tap **2. Build GoSRecomp.apk** and wait a few minutes while it converts your game assets/shaders locally and signs the APK with your phone's local key.
 4. Tap **3. Install GoSRecomp.apk** when finished (allow "Install unknown apps" for GoSRecomp Builder if prompted).
@@ -66,7 +66,7 @@ The story, hub, quests, in-game store, summons, roster, upgrades, and particle e
 
 - [BUILDING.md](BUILDING.md) — Android SDK/NDK diagnostic builds, host unit tests, and contributor rules.
 - [installer/README.md](installer/README.md) — Technical details on how `GoSSetup.exe` is built and audited.
-- [RELEASE_NOTES.md](RELEASE_NOTES.md) — `v1.0.0` changelog and supported iOS 1.4.2 file details.
+- [RELEASE_NOTES.md](RELEASE_NOTES.md) — `v1.0.1` changelog and supported iOS 1.4.2 file details.
 
 ## Reporting bugs
 

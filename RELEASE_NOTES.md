@@ -1,4 +1,4 @@
-# Castlevania: Grimoire of Souls (Android ARM64) — v1.0.0 Release Notes
+# Castlevania: Grimoire of Souls (Android ARM64) — v1.0.1 Release Notes
 
 > **You need your own copy of the game:** the unmodified **iOS 1.4.2** `.ipa`.
 > This release bundles `GoSSetup.exe` and the local standalone BYO-IPA builder (`providers/`). No copyrighted Konami game assets, original iOS `.ipa` files/executables, or save data are included—all game asset/shader conversion happens locally on your PC using your own `.ipa`.
@@ -7,20 +7,32 @@
 
 ## How to use this release
 
-### Windows PC (`GoSRecomp-Android-1.0.0-Windows-x64.zip`)
-1. Download **`GoSRecomp-Android-1.0.0-Windows-x64.zip`** below and extract the entire archive into a new, empty folder on your Windows 10/11 PC (keep `GoSSetup.exe` and `providers/` together).
+### Windows PC (`GoSRecomp-Android-1.0.1-Windows-x64.zip`)
+1. Download **`GoSRecomp-Android-1.0.1-Windows-x64.zip`** below and extract the entire archive into a new, empty folder on your Windows 10/11 PC (keep `GoSSetup.exe` and `providers/` together).
 2. Open **`GoSSetup.exe`** (wait a few seconds for startup).
 3. Drag and drop your own unmodified **iOS 1.4.2** `.ipa` onto the window and click **Check game file** to verify it locally on your PC.
 4. Click **Prepare Android APK** and wait a few minutes while it converts your game files and builds/signs **`GoSRecomp.apk`**.
 5. Transfer **`GoSRecomp.apk`** to your Android 8.0+ ARM64 phone or use **Refresh** → **Install** in `GoSSetup.exe` over USB.
 
-### Directly on Android — No PC Needed (`GoSBuilder-Android-1.0.0-arm64.apk`)
-1. Download and install **`GoSBuilder-Android-1.0.0-arm64.apk`** on your Android 8.0+ ARM64 phone (~5 GB free space recommended during conversion).
+### Directly on Android — No PC Needed (`GoSBuilder-Android-1.0.1-arm64.apk`)
+1. Download and install **`GoSBuilder-Android-1.0.1-arm64.apk`** on your Android 8.0+ ARM64 phone (~5 GB free space recommended during conversion).
 2. Open **GoSRecomp Builder**, select your unmodified **iOS 1.4.2** `.ipa`, tap **Build GoSRecomp.apk**, and tap **Install GoSRecomp.apk** when finished.
 
 ---
 
-## What's in `v1.0.0`
+## What's new in `v1.0.1`
+
+* **Fixed Black / Dark UI Text on Adreno & Strict GLSL ES 3.00 GPUs:** Replaced invalid `mix(ivecN/uvecN, ..., bvecN)` helper calls emitted by the Metal-to-GLES 3.00 shader translator (`_sel`) with component-wise ternary selections, resolving black/unreadable text boxes and dialog overlays on Snapdragon/Adreno devices.
+* **Faster Stage & Screen Loading (~45% Smaller Shader Payload):** Trimmed unused helper functions per translated shader stage in `msl2gles3.py` (`_select_helpers`), cutting `unity_builtin_extra` translated shader size from `1,781,244` bytes down to `987,112` bytes (~794 KB saved) for noticeably faster shader parsing and transitions.
+* **Fixed On-Device Builder (`GoSBuilder-Android-1.0.1-arm64.apk`):**
+  * Fixed the `FileNotFoundError` (`AssetFinder/app/gos_android_ondevice.py`) by loading the Chaquopy-bundled Python module directly rather than reading an unpacked AssetFinder path.
+  * Fixed APK v2/v3 on-device signing (`LocalApkSigner`) with RFC 5280 `GeneralizedTime` validity dates, deterministic signature verification, and 4-byte ZIP alignment for `ZIP_STORED` entries.
+* **Restored Original App Icon:** Decodes Apple `CgBI` PNGs from your `.ipa` so the generated `GoSRecomp.apk` (`1.0.1` / `versionCode 101`) keeps the original game icon on both the Windows and Android builders.
+* **Updated Third-Party & Runtime Attribution:** Updated [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and release manifests for `v1.0.1`.
+
+---
+
+## What's in `v1.0.0` (baseline)
 
 * **Fully Offline with Restored Store:** The game's server is emulated locally inside the port—no account or network connection needed. The in-game store, summons, roster, quests, and upgrades are all restored and playable offline.
 * **Native OpenGL ES 3.0 SPFX Particle Engine:** Replaces the stub effects plugin with the full recompiled SPFX runtime running directly on Unity's GLES 3.0 context (`0` GL compile/link errors).
