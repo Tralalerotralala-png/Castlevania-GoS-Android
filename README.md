@@ -1,4 +1,4 @@
-# Castlevania: Grimoire of Souls — Android
+# Castlevania: Grimoire of Souls â€” Android
 
 *Castlevania: Grimoire of Souls* (Apple Arcade, iOS 1.4.2) running natively on Android ARM64 through static recompilation.
 Based on [GoSRecomp by BLSNCVS](https://github.com/BLSNCVS/Castlevania-Grimoire-of-Souls-Recomp), inspired by [Unleashed Recompiled](https://github.com/hedge-dev/UnleashedRecomp).
@@ -10,11 +10,11 @@ Based on [GoSRecomp by BLSNCVS](https://github.com/BLSNCVS/Castlevania-Grimoire-
 
 *Castlevania: Grimoire of Souls* originally soft-launched on Android in 2019 as an online free-to-play gacha game whose servers shut down in September 2020, leaving that APK incomplete and unplayable. In 2021, Konami reworked and expanded the game for Apple Arcade (up through **1.4.2**), never bringing the finished edition back to Android.
 
-This project brings the complete, self-contained **iOS 1.4.2** edition natively to Android ARM64 via static recompilation—eliminating server dependencies, preserving all later chapters and rebalanced progression, and restoring the in-game store completely offline.
+This project brings the complete, self-contained **iOS 1.4.2** edition natively to Android ARM64 via static recompilationâ€”eliminating server dependencies, preserving all later chapters and rebalanced progression, and restoring the in-game store completely offline.
 
 ## What's in it
 
-- **Fully offline:** the game's server is emulated locally inside the port—no account, Apple Arcade subscription, or network connection required.
+- **Fully offline:** the game's server is emulated locally inside the portâ€”no account, Apple Arcade subscription, or network connection required.
 - **Restored store & progression:** the in-game store, summons, roster, quests, and upgrades work offline, with saves preserved across updates.
 - **Native OpenGL ES 3.0 rendering:** Metal-to-GLES 3.0 shader pipeline with post-processing, bloom, and the full recompiled SPFX particle effects runtime.
 - **60 fps pacing & touch controls:** locked 60 Hz presentation timing, Android touch input, and every language the game shipped with.
@@ -34,18 +34,18 @@ This project brings the complete, self-contained **iOS 1.4.2** edition natively 
 1. **Download the Windows setup & builder package:**
    - Open the [**Releases**](../../releases) page on GitHub.
    - Download **`GoSRecomp-Android-1.0.1-Windows-x64.zip`** (do **not** download "Source code" unless you are a developer building from source).
-   - Right-click the `.zip` file → **Extract All…** into a new, empty folder on your PC (for example, `C:\GoSSetup`). Keep `GoSSetup.exe` and the `providers` folder together in that extracted folder.
+   - Right-click the `.zip` file â†’ **Extract Allâ€¦** into a new, empty folder on your PC (for example, `C:\GoSSetup`). Keep `GoSSetup.exe` and the `providers` folder together in that extracted folder.
 2. **Open `GoSSetup.exe`:**
    - Double-click **`GoSSetup.exe`** inside that extracted folder.
-   - Wait a few seconds for it to unpack and appear. *(If Windows SmartScreen shows "Windows protected your PC", click **More info** → **Run anyway**—the tool is not code-signed, and you can verify its `.sha256` file from the Releases page.)*
+   - Wait a few seconds for it to unpack and appear. *(If Windows SmartScreen shows "Windows protected your PC", click **More info** â†’ **Run anyway**â€”the tool is not code-signed, and you can verify its `.sha256` file from the Releases page.)*
 3. **Select and check your `.ipa` file:**
-   - Drag and drop your **iOS 1.4.2** `.ipa` file onto the altar box in the window (or click **Browse…** to pick it).
+   - Drag and drop your **iOS 1.4.2** `.ipa` file onto the altar box in the window (or click **Browseâ€¦** to pick it).
    - Click **Check game file**. This verifies on your own PC that your `.ipa` is intact and matches the supported iOS 1.4.2 version. Nothing is ever uploaded.
 4. **Build your Android APK locally:**
    - Click **Prepare Android APK** and wait a few minutes while `GoSSetup` converts the shaders/assets from your `.ipa`, packages the Android runtime, and signs **`GoSRecomp.apk`** inside your chosen output folder.
 5. **Install onto your Android phone:**
    - You can either copy the finished **`GoSRecomp.apk`** to your phone and tap it to install normally, **or** let `GoSSetup.exe` install it over USB:
-   - On your phone: open **Settings → About phone** and tap **Build number** 7 times to unlock Developer Options, then open **Developer options** and turn on **USB debugging**.
+   - On your phone: open **Settings â†’ About phone** and tap **Build number** 7 times to unlock Developer Options, then open **Developer options** and turn on **USB debugging**.
    - Plug your phone into your PC with a USB cable and tap **Allow** on the phone's USB debugging prompt.
    - In `GoSSetup.exe`, click **Refresh**, pick your phone from the dropdown, and click **Install**. Your existing saves and app data are never wiped.
 
@@ -59,18 +59,25 @@ This project brings the complete, self-contained **iOS 1.4.2** edition natively 
 
 The story, hub, quests, in-game store, summons, roster, upgrades, and particle effects run on ARM64 Android hardware. Known items still being tracked:
 
+- **Unmodified `.ipa` required (for now):** Currently only the unmodified original **iOS 1.4.2** `.ipa` (`UnityFramework` SHA-256 `f331e11e...`) passes validation; pre-patched iOS "offline" `.ipa` variants (`7405318f...`) are currently rejected by the checksum check and are planned to be accepted in an upcoming update.
+- **Controller mapping & remapping ([#2](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/2)):** Physical gamepad button mapping and in-game control remapping are currently incomplete on Android and tracked for an upcoming update. *(Dual-screen DS-style custom map/bestiary features are out of scope.)*
+- **Startup video playback error loop ([#3](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/3)):** On some devices, after the initial file verification finishes, an `"An error occurred when trying to play the video."` popup appears and stays stuck even when tapping **Close**â€”tracked for investigation and fix.
 - **Bluetooth audio routing:** connecting Bluetooth headphones mid-session can mute background music while sound effects continue playing. Workaround: connect Bluetooth headphones before launching the game.
 - **Wider device & late-campaign testing:** broader GPU/Android coverage and late-campaign regression checks remain ongoing.
 
 ## Developer docs
 
-- [BUILDING.md](BUILDING.md) — Android SDK/NDK diagnostic builds, host unit tests, and contributor rules.
-- [installer/README.md](installer/README.md) — Technical details on how `GoSSetup.exe` is built and audited.
-- [RELEASE_NOTES.md](RELEASE_NOTES.md) — `v1.0.1` changelog and supported iOS 1.4.2 file details.
+- [BUILDING.md](BUILDING.md) â€” Android SDK/NDK diagnostic builds, host unit tests, and contributor rules.
+- [installer/README.md](installer/README.md) â€” Technical details on how `GoSSetup.exe` is built and audited.
+- [RELEASE_NOTES.md](RELEASE_NOTES.md) â€” `v1.0.1` changelog and supported iOS 1.4.2 file details.
 
 ## Reporting bugs
 
-Include your Android version, GPU family, release version, reproduction steps, and expected vs. observed behavior. Keep reports text-only—never attach original `.ipa` files, `.apk` files, game assets, serial numbers, or personal save data.
+Include your Android version, GPU family, release version, reproduction steps, and expected vs. observed behavior. Keep reports text-onlyâ€”never attach original `.ipa` files, `.apk` files, game assets, serial numbers, or personal save data.
+
+## Support
+
+If you find my open-source tools and projects useful, you can support ongoing development on [Ko-fi](https://ko-fi.com/jukenews). Donations are completely optional and never required.
 
 ## Support
 
@@ -78,7 +85,7 @@ If you find my open-source tools and projects useful, you can support ongoing de
 
 ## Credits & License
 
-- [BLSNCVS / GoSRecomp](https://github.com/BLSNCVS/Castlevania-Grimoire-of-Souls-Recomp) — upstream static recompilation project ([MIT License](https://github.com/BLSNCVS/Castlevania-Grimoire-of-Souls-Recomp/blob/main/LICENSE)).
-- [Unleashed Recompiled](https://github.com/hedge-dev/UnleashedRecomp) — inspiration for static recompilation.
+- [BLSNCVS / GoSRecomp](https://github.com/BLSNCVS/Castlevania-Grimoire-of-Souls-Recomp) â€” upstream static recompilation project ([MIT License](https://github.com/BLSNCVS/Castlevania-Grimoire-of-Souls-Recomp/blob/main/LICENSE)).
+- [Unleashed Recompiled](https://github.com/hedge-dev/UnleashedRecomp) â€” inspiration for static recompilation.
 
 Third-party licenses are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Castlevania is a trademark of Konami.
