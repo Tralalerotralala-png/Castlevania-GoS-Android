@@ -123,6 +123,22 @@ class BuilderPipelineTests(unittest.TestCase):
         self.assertEqual(tuple(decompressed[1:5]), (255, 128, 0, 255))
         self.assertEqual(tuple(decompressed[5:9]), (255, 0, 0, 128))
 
+    def test_msl2gles3_trims_unused_helpers_and_avoids_illegal_ivec_mix(self):
+        shader_dir = str(REPO / "tools" / "shaders")
+        if shader_dir not in sys.path:
+            sys.path.insert(0, shader_dir)
+        import msl2gles3
+
+        self.assertNotIn("mix(a, b, c);\nivec2 _sel", msl2gles3.HELPER_DEFS)
+        self.assertNotIn("ivec2 _sel(ivec2 a, ivec2 b, bvec2 c) { return mix", msl2gles3.HELPER_DEFS)
+        self.assertNotIn("uvec2 _sel(uvec2 a, uvec2 b, bvec2 c) { return mix", msl2gles3.HELPER_DEFS)
+
+        trimmed = msl2gles3._select_helpers("x = _sanitize_out(vec4(1.0)); y = _safe_sqrt(2.0);")
+        self.assertIn("_sanitize_out", trimmed)
+        self.assertIn("_safe_sqrt", trimmed)
+        self.assertNotIn("_bfeU", trimmed)
+        self.assertNotIn("_safe_rsqrt", trimmed)
+
 
 if __name__ == "__main__":
     unittest.main()

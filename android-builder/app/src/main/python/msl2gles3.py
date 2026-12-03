@@ -300,7 +300,7 @@ def _rewrite_body_to_glsl(body: str, cb_names: list[str], tex_kinds: dict[str, s
     return b
 
 
-HELPER_DEFS = """precision highp sampler2D;
+CORE_HELPER_DEFS = """precision highp sampler2D;
 precision highp sampler3D;
 precision highp samplerCube;
 precision highp sampler2DArray;
@@ -312,28 +312,29 @@ precision highp sampler2DArrayShadow;
 #define UNITY_LOCATION(x)
 #define UNITY_BINDING(x) layout(binding = x, std140)
 #define fma(a, b, c) ((a) * (b) + (c))
-#define saturate(x) clamp((x), 0.0, 1.0)
-float _safe_rsqrt(float x) { return inversesqrt(max(x, 1e-12)); }
+#define saturate(x) clamp((x), 0.0, 1.0)"""
+
+_G_RSQRT = """float _safe_rsqrt(float x) { return inversesqrt(max(x, 1e-12)); }
 vec2 _safe_rsqrt(vec2 x) { return inversesqrt(max(x, vec2(1e-12))); }
 vec3 _safe_rsqrt(vec3 x) { return inversesqrt(max(x, vec3(1e-12))); }
-vec4 _safe_rsqrt(vec4 x) { return inversesqrt(max(x, vec4(1e-12))); }
-float _safe_sqrt(float x) { return sqrt(max(x, 0.0)); }
+vec4 _safe_rsqrt(vec4 x) { return inversesqrt(max(x, vec4(1e-12))); }"""
+
+_G_SQRT = """float _safe_sqrt(float x) { return sqrt(max(x, 0.0)); }
 vec2 _safe_sqrt(vec2 x) { return sqrt(max(x, vec2(0.0))); }
 vec3 _safe_sqrt(vec3 x) { return sqrt(max(x, vec3(0.0))); }
-vec4 _safe_sqrt(vec4 x) { return sqrt(max(x, vec4(0.0))); }
-float _safe_pow(float x, float y) { return pow(max(x, 1e-6), y); }
+vec4 _safe_sqrt(vec4 x) { return sqrt(max(x, vec4(0.0))); }"""
+
+_G_POW = """float _safe_pow(float x, float y) { return pow(max(x, 1e-6), y); }
 vec2 _safe_pow(vec2 x, vec2 y) { return pow(max(x, vec2(1e-6)), y); }
 vec3 _safe_pow(vec3 x, vec3 y) { return pow(max(x, vec3(1e-6)), y); }
-vec4 _safe_pow(vec4 x, vec4 y) { return pow(max(x, vec4(1e-6)), y); }
-float _sanitize_out(float v) { return (isnan(v) || isinf(v)) ? 0.0 : clamp(v, -65504.0, 65504.0); }
+vec4 _safe_pow(vec4 x, vec4 y) { return pow(max(x, vec4(1e-6)), y); }"""
+
+_G_SANITIZE = """float _sanitize_out(float v) { return (isnan(v) || isinf(v)) ? 0.0 : clamp(v, -65504.0, 65504.0); }
 vec2 _sanitize_out(vec2 v) { return vec2(_sanitize_out(v.x), _sanitize_out(v.y)); }
 vec3 _sanitize_out(vec3 v) { return vec3(_sanitize_out(v.x), _sanitize_out(v.y), _sanitize_out(v.z)); }
-vec4 _sanitize_out(vec4 v) { return vec4(_sanitize_out(v.x), _sanitize_out(v.y), _sanitize_out(v.z), _sanitize_out(v.w)); }
-bool _sel(bool a, bool b, bool c) { return c ? b : a; }
-bvec2 _sel(bvec2 a, bvec2 b, bvec2 c) { return bvec2(c.x ? b.x : a.x, c.y ? b.y : a.y); }
-bvec3 _sel(bvec3 a, bvec3 b, bvec3 c) { return bvec3(c.x ? b.x : a.x, c.y ? b.y : a.y, c.z ? b.z : a.z); }
-bvec4 _sel(bvec4 a, bvec4 b, bvec4 c) { return bvec4(c.x ? b.x : a.x, c.y ? b.y : a.y, c.z ? b.z : a.z, c.w ? b.w : a.w); }
-float _as_float(int x) { return intBitsToFloat(x); }
+vec4 _sanitize_out(vec4 v) { return vec4(_sanitize_out(v.x), _sanitize_out(v.y), _sanitize_out(v.z), _sanitize_out(v.w)); }"""
+
+_G_AS_FLOAT = """float _as_float(int x) { return intBitsToFloat(x); }
 float _as_float(uint x) { return uintBitsToFloat(x); }
 float _as_float(float x) { return x; }
 vec2 _as_float2(ivec2 x) { return intBitsToFloat(x); }
@@ -341,19 +342,26 @@ vec2 _as_float2(uvec2 x) { return uintBitsToFloat(x); }
 vec3 _as_float3(ivec3 x) { return intBitsToFloat(x); }
 vec3 _as_float3(uvec3 x) { return uintBitsToFloat(x); }
 vec4 _as_float4(ivec4 x) { return intBitsToFloat(x); }
-vec4 _as_float4(uvec4 x) { return uintBitsToFloat(x); }
-uint _as_uint(float x) { return floatBitsToUint(x); }
+vec4 _as_float4(uvec4 x) { return uintBitsToFloat(x); }"""
+
+_G_AS_UINT = """uint _as_uint(float x) { return floatBitsToUint(x); }
 uint _as_uint(int x) { return uint(x); }
 uint _as_uint(uint x) { return x; }
 uvec2 _as_uint2(vec2 x) { return floatBitsToUint(x); }
 uvec3 _as_uint3(vec3 x) { return floatBitsToUint(x); }
-uvec4 _as_uint4(vec4 x) { return floatBitsToUint(x); }
-int _as_int(float x) { return floatBitsToInt(x); }
+uvec4 _as_uint4(vec4 x) { return floatBitsToUint(x); }"""
+
+_G_AS_INT = """int _as_int(float x) { return floatBitsToInt(x); }
 int _as_int(uint x) { return int(x); }
 int _as_int(int x) { return x; }
 ivec2 _as_int2(vec2 x) { return floatBitsToInt(x); }
 ivec3 _as_int3(vec3 x) { return floatBitsToInt(x); }
-ivec4 _as_int4(vec4 x) { return floatBitsToInt(x); }
+ivec4 _as_int4(vec4 x) { return floatBitsToInt(x); }"""
+
+_G_SEL = """bool _sel(bool a, bool b, bool c) { return c ? b : a; }
+bvec2 _sel(bvec2 a, bvec2 b, bvec2 c) { return bvec2(c.x ? b.x : a.x, c.y ? b.y : a.y); }
+bvec3 _sel(bvec3 a, bvec3 b, bvec3 c) { return bvec3(c.x ? b.x : a.x, c.y ? b.y : a.y, c.z ? b.z : a.z); }
+bvec4 _sel(bvec4 a, bvec4 b, bvec4 c) { return bvec4(c.x ? b.x : a.x, c.y ? b.y : a.y, c.z ? b.z : a.z, c.w ? b.w : a.w); }
 float _sel(float a, float b, bool c) { return c ? b : a; }
 vec2 _sel(vec2 a, vec2 b, bool c) { return c ? b : a; }
 vec3 _sel(vec3 a, vec3 b, bool c) { return c ? b : a; }
@@ -365,22 +373,24 @@ int _sel(int a, int b, bool c) { return c ? b : a; }
 ivec2 _sel(ivec2 a, ivec2 b, bool c) { return c ? b : a; }
 ivec3 _sel(ivec3 a, ivec3 b, bool c) { return c ? b : a; }
 ivec4 _sel(ivec4 a, ivec4 b, bool c) { return c ? b : a; }
-ivec2 _sel(ivec2 a, ivec2 b, bvec2 c) { return mix(a, b, c); }
-ivec3 _sel(ivec3 a, ivec3 b, bvec3 c) { return mix(a, b, c); }
-ivec4 _sel(ivec4 a, ivec4 b, bvec4 c) { return mix(a, b, c); }
+ivec2 _sel(ivec2 a, ivec2 b, bvec2 c) { return ivec2(c.x ? b.x : a.x, c.y ? b.y : a.y); }
+ivec3 _sel(ivec3 a, ivec3 b, bvec3 c) { return ivec3(c.x ? b.x : a.x, c.y ? b.y : a.y, c.z ? b.z : a.z); }
+ivec4 _sel(ivec4 a, ivec4 b, bvec4 c) { return ivec4(c.x ? b.x : a.x, c.y ? b.y : a.y, c.z ? b.z : a.z, c.w ? b.w : a.w); }
 uint _sel(uint a, uint b, bool c) { return c ? b : a; }
 uvec2 _sel(uvec2 a, uvec2 b, bool c) { return c ? b : a; }
 uvec3 _sel(uvec3 a, uvec3 b, bool c) { return c ? b : a; }
 uvec4 _sel(uvec4 a, uvec4 b, bool c) { return c ? b : a; }
-uvec2 _sel(uvec2 a, uvec2 b, bvec2 c) { return mix(a, b, c); }
-uvec3 _sel(uvec3 a, uvec3 b, bvec3 c) { return mix(a, b, c); }
-uvec4 _sel(uvec4 a, uvec4 b, bvec4 c) { return mix(a, b, c); }
-uint _bfeU(uint v, int o, int n) { return bitfieldExtract(v, o, n); }
+uvec2 _sel(uvec2 a, uvec2 b, bvec2 c) { return uvec2(c.x ? b.x : a.x, c.y ? b.y : a.y); }
+uvec3 _sel(uvec3 a, uvec3 b, bvec3 c) { return uvec3(c.x ? b.x : a.x, c.y ? b.y : a.y, c.z ? b.z : a.z); }
+uvec4 _sel(uvec4 a, uvec4 b, bvec4 c) { return uvec4(c.x ? b.x : a.x, c.y ? b.y : a.y, c.z ? b.z : a.z, c.w ? b.w : a.w); }"""
+
+_G_BFE = """uint _bfeU(uint v, int o, int n) { return bitfieldExtract(v, o, n); }
 uvec2 _bfeU(uvec2 v, int o, int n) { return bitfieldExtract(v, o, n); }
 uvec3 _bfeU(uvec3 v, int o, int n) { return bitfieldExtract(v, o, n); }
 uvec4 _bfeU(uvec4 v, int o, int n) { return bitfieldExtract(v, o, n); }
-uint _bfeU(uint v, uint o, uint n) { return bitfieldExtract(v, int(o), int(n)); }
-bool _lt(float a, float b) { return a < b; }
+uint _bfeU(uint v, uint o, uint n) { return bitfieldExtract(v, int(o), int(n)); }"""
+
+_G_LT = """bool _lt(float a, float b) { return a < b; }
 bool _lt(int a, int b) { return a < b; }
 bool _lt(uint a, uint b) { return a < b; }
 bvec2 _lt(vec2 a, vec2 b) { return lessThan(a, b); }
@@ -397,8 +407,9 @@ bvec3 _lt(vec3 a, float b) { return lessThan(a, vec3(b)); }
 bvec4 _lt(vec4 a, float b) { return lessThan(a, vec4(b)); }
 bvec2 _lt(float a, vec2 b) { return lessThan(vec2(a), b); }
 bvec3 _lt(float a, vec3 b) { return lessThan(vec3(a), b); }
-bvec4 _lt(float a, vec4 b) { return lessThan(vec4(a), b); }
-bool _le(float a, float b) { return a <= b; }
+bvec4 _lt(float a, vec4 b) { return lessThan(vec4(a), b); }"""
+
+_G_LE = """bool _le(float a, float b) { return a <= b; }
 bool _le(int a, int b) { return a <= b; }
 bool _le(uint a, uint b) { return a <= b; }
 bvec2 _le(vec2 a, vec2 b) { return lessThanEqual(a, b); }
@@ -415,8 +426,9 @@ bvec3 _le(vec3 a, float b) { return lessThanEqual(a, vec3(b)); }
 bvec4 _le(vec4 a, float b) { return lessThanEqual(a, vec4(b)); }
 bvec2 _le(float a, vec2 b) { return lessThanEqual(vec2(a), b); }
 bvec3 _le(float a, vec3 b) { return lessThanEqual(vec3(a), b); }
-bvec4 _le(float a, vec4 b) { return lessThanEqual(vec4(a), b); }
-bool _gt(float a, float b) { return a > b; }
+bvec4 _le(float a, vec4 b) { return lessThanEqual(vec4(a), b); }"""
+
+_G_GT = """bool _gt(float a, float b) { return a > b; }
 bool _gt(int a, int b) { return a > b; }
 bool _gt(uint a, uint b) { return a > b; }
 bvec2 _gt(vec2 a, vec2 b) { return greaterThan(a, b); }
@@ -433,8 +445,9 @@ bvec3 _gt(vec3 a, float b) { return greaterThan(a, vec3(b)); }
 bvec4 _gt(vec4 a, float b) { return greaterThan(a, vec4(b)); }
 bvec2 _gt(float a, vec2 b) { return greaterThan(vec2(a), b); }
 bvec3 _gt(float a, vec3 b) { return greaterThan(vec3(a), b); }
-bvec4 _gt(float a, vec4 b) { return greaterThan(vec4(a), b); }
-bool _ge(float a, float b) { return a >= b; }
+bvec4 _gt(float a, vec4 b) { return greaterThan(vec4(a), b); }"""
+
+_G_GE = """bool _ge(float a, float b) { return a >= b; }
 bool _ge(int a, int b) { return a >= b; }
 bool _ge(uint a, uint b) { return a >= b; }
 bvec2 _ge(vec2 a, vec2 b) { return greaterThanEqual(a, b); }
@@ -451,8 +464,9 @@ bvec3 _ge(vec3 a, float b) { return greaterThanEqual(a, vec3(b)); }
 bvec4 _ge(vec4 a, float b) { return greaterThanEqual(a, vec4(b)); }
 bvec2 _ge(float a, vec2 b) { return greaterThanEqual(vec2(a), b); }
 bvec3 _ge(float a, vec3 b) { return greaterThanEqual(vec3(a), b); }
-bvec4 _ge(float a, vec4 b) { return greaterThanEqual(vec4(a), b); }
-bool _eq(float a, float b) { return a == b; }
+bvec4 _ge(float a, vec4 b) { return greaterThanEqual(vec4(a), b); }"""
+
+_G_EQ = """bool _eq(float a, float b) { return a == b; }
 bool _eq(int a, int b) { return a == b; }
 bool _eq(uint a, uint b) { return a == b; }
 bool _eq(int a, uint b) { return uint(a) == b; }
@@ -475,8 +489,9 @@ bvec3 _eq(vec3 a, float b) { return equal(a, vec3(b)); }
 bvec4 _eq(vec4 a, float b) { return equal(a, vec4(b)); }
 bvec2 _eq(float a, vec2 b) { return equal(vec2(a), b); }
 bvec3 _eq(float a, vec3 b) { return equal(vec3(a), b); }
-bvec4 _eq(float a, vec4 b) { return equal(vec4(a), b); }
-bool _ne(float a, float b) { return a != b; }
+bvec4 _eq(float a, vec4 b) { return equal(vec4(a), b); }"""
+
+_G_NE = """bool _ne(float a, float b) { return a != b; }
 bool _ne(int a, int b) { return a != b; }
 bool _ne(uint a, uint b) { return a != b; }
 bool _ne(int a, uint b) { return uint(a) != b; }
@@ -499,8 +514,35 @@ bvec3 _ne(vec3 a, float b) { return notEqual(a, vec3(b)); }
 bvec4 _ne(vec4 a, float b) { return notEqual(a, vec4(b)); }
 bvec2 _ne(float a, vec2 b) { return notEqual(vec2(a), b); }
 bvec3 _ne(float a, vec3 b) { return notEqual(vec3(a), b); }
-bvec4 _ne(float a, vec4 b) { return notEqual(vec4(a), b); }
-"""
+bvec4 _ne(float a, vec4 b) { return notEqual(vec4(a), b); }"""
+
+HELPER_GROUPS = (
+    ("_safe_rsqrt", _G_RSQRT),
+    ("_safe_sqrt", _G_SQRT),
+    ("_safe_pow", _G_POW),
+    ("_sanitize_out", _G_SANITIZE),
+    ("_as_float", _G_AS_FLOAT),
+    ("_as_uint", _G_AS_UINT),
+    ("_as_int", _G_AS_INT),
+    ("_sel", _G_SEL),
+    ("_bfeU", _G_BFE),
+    ("_lt", _G_LT),
+    ("_le", _G_LE),
+    ("_gt", _G_GT),
+    ("_ge", _G_GE),
+    ("_eq", _G_EQ),
+    ("_ne", _G_NE),
+)
+
+HELPER_DEFS = "\n".join([CORE_HELPER_DEFS, *(grp for _, grp in HELPER_GROUPS)])
+
+
+def _select_helpers(code: str) -> str:
+    parts = [CORE_HELPER_DEFS]
+    for prefix, block in HELPER_GROUPS:
+        if re.search(rf"\b{prefix}[234]?\(", code):
+            parts.append(block)
+    return "\n".join(parts) + "\n"
 
 
 def _extract_stage_uniforms_and_textures(prog: msl2hlsl.MslProgram):
@@ -608,7 +650,9 @@ def emit_pair_gles3(vs: msl2hlsl.MslProgram, fs: msl2hlsl.MslProgram, tex_unit_m
     f_cbs, f_unis, f_texs, f_tkinds, f_in, f_sys = _extract_stage_uniforms_and_textures(fs)
 
     # ---- VERTEX STAGE ----
-    v_lines = ["#ifdef VERTEX", "#version 300 es", "precision highp float;", "precision highp int;", HELPER_DEFS]
+    v_body = _rewrite_body_to_glsl(vs.body, v_cbs, v_tkinds, "_pack_vs")
+    v_body = _unflip_metal_y_in_vertex(v_body, shader_name)
+    v_lines = ["#ifdef VERTEX", "#version 300 es", "precision highp float;", "precision highp int;", _select_helpers(v_body)]
     for name, base, n, arr in v_unis:
         a = f"[{arr}]" if arr else ""
         v_lines.append(f"uniform {glsl_type(base, n)} {name}{a};")
@@ -661,8 +705,6 @@ def emit_pair_gles3(vs: msl2hlsl.MslProgram, fs: msl2hlsl.MslProgram, tex_unit_m
             v_body_pre.append(f"    uint {name} = uint(gl_VertexID);")
         elif attr == "base_instance":
             v_body_pre.append(f"    uint {name} = 0u;")
-    v_body = _rewrite_body_to_glsl(vs.body, v_cbs, v_tkinds, "_pack_vs")
-    v_body = _unflip_metal_y_in_vertex(v_body, shader_name)
     v_lines.append("void main() {")
     v_lines.extend(v_body_pre)
     v_lines.append(v_body)
@@ -670,7 +712,8 @@ def emit_pair_gles3(vs: msl2hlsl.MslProgram, fs: msl2hlsl.MslProgram, tex_unit_m
     v_lines.append("#endif")
 
     # ---- FRAGMENT STAGE ----
-    f_lines = ["#ifdef FRAGMENT", "#version 300 es", "precision highp float;", "precision highp int;", HELPER_DEFS]
+    f_body = _rewrite_body_to_glsl(fs.body, f_cbs, f_tkinds, "_pack_fs")
+    f_lines = ["#ifdef FRAGMENT", "#version 300 es", "precision highp float;", "precision highp int;", _select_helpers(f_body + "\n_sanitize_out(")]
     for name, base, n, arr in f_unis:
         a = f"[{arr}]" if arr else ""
         f_lines.append(f"uniform {glsl_type(base, n)} {name}{a};")
@@ -730,7 +773,6 @@ def emit_pair_gles3(vs: msl2hlsl.MslProgram, fs: msl2hlsl.MslProgram, tex_unit_m
             f_body_pre.append(f"    bool {name} = gl_FrontFacing;")
         else:
             raise Unsupported(f"fragment sys attr {attr}")
-    f_body = _rewrite_body_to_glsl(fs.body, f_cbs, f_tkinds, "_pack_fs")
     f_lines.append("void main() {")
     f_lines.extend(f_body_pre)
     f_lines.append(f_body)
