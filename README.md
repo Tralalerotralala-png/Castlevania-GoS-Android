@@ -72,6 +72,10 @@ The story, hub, quests, in-game store, summons, roster, upgrades, and particle e
 
 Include your Android version, GPU family, release version, reproduction steps, and expected vs. observed behavior. Keep reports text-only—never attach original `.ipa` files, `.apk` files, game assets, serial numbers, or personal save data.
 
+## Support
+
+If you find my open-source tools and projects useful, you can support ongoing development on [Ko-fi](https://ko-fi.com/jukenews). Donations are completely optional and never required.
+
 ## Credits & License
 
 - [BLSNCVS / GoSRecomp](https://github.com/BLSNCVS/Castlevania-Grimoire-of-Souls-Recomp) — upstream static recompilation project ([MIT License](https://github.com/BLSNCVS/Castlevania-Grimoire-of-Souls-Recomp/blob/main/LICENSE)).
