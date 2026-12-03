@@ -2,6 +2,7 @@ package org.gosrecomp.builder;
 
 import android.content.Context;
 import com.android.apksig.ApkSigner;
+import com.android.apksig.ApkVerifier;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -19,10 +20,13 @@ import java.security.cert.Certificate;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.text.SimpleDateFormat;
+import java.util.Calendar;
 import java.util.Collections;
 import java.util.Date;
 import java.util.Locale;
 import java.util.TimeZone;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 final class LocalApkSigner {
     private static final String KEYSTORE_NAME = "gos-local.p12";
@@ -81,6 +85,30 @@ final class LocalApkSigner {
         }
     }
 
+    static String selfTest(Context context) throws Exception {
+        File unsigned = new File(context.getCacheDir(), "signer-selftest-in.zip");
+        File signed = new File(context.getCacheDir(), "signer-selftest-out.apk");
+        try {
+            try (ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(unsigned))) {
+                zos.putNextEntry(new ZipEntry("assets/check.txt"));
+                zos.write("gosrecomp-signer-check\n".getBytes(StandardCharsets.UTF_8));
+                zos.closeEntry();
+            }
+            sign(context, unsigned, signed);
+            ApkVerifier.Result res = new ApkVerifier.Builder(signed)
+                    .setMinCheckedPlatformVersion(26)
+                    .build()
+                    .verify();
+            if (!res.isVerified() || !res.isVerifiedUsingV2Scheme() || !res.isVerifiedUsingV3Scheme()) {
+                throw new IllegalStateException("ApkVerifier did not confirm v2+v3 signature.");
+            }
+            return "ok v2+v3 verified";
+        } finally {
+            unsigned.delete();
+            signed.delete();
+        }
+    }
+
     private static X509Certificate generateSelfSignedCert(KeyPair kp) throws Exception {
         long now = System.currentTimeMillis();
         Date notBefore = new Date(now - 86400_000L);
@@ -98,7 +126,7 @@ final class LocalApkSigner {
                 utf8("GoSRecomp Local")
         ));
         byte[] name = seq(cnAttr);
-        byte[] validity = seq(utcTime(notBefore), utcTime(notAfter));
+        byte[] validity = seq(asn1Time(notBefore), asn1Time(notAfter));
         byte[] spki = kp.getPublic().getEncoded();
 
         byte[] tbs = seq(
@@ -169,9 +197,18 @@ final class LocalApkSigner {
         return wrap(0x03, out.toByteArray());
     }
 
-    private static byte[] utcTime(Date d) {
+    private static byte[] asn1Time(Date d) {
+        TimeZone utc = TimeZone.getTimeZone("UTC");
+        Calendar cal = Calendar.getInstance(utc, Locale.US);
+        cal.setTime(d);
+        int year = cal.get(Calendar.YEAR);
+        if (year >= 2050) {
+            SimpleDateFormat fmt = new SimpleDateFormat("yyyyMMddHHmmss'Z'", Locale.US);
+            fmt.setTimeZone(utc);
+            return wrap(0x18, fmt.format(d).getBytes(StandardCharsets.US_ASCII));
+        }
         SimpleDateFormat fmt = new SimpleDateFormat("yyMMddHHmmss'Z'", Locale.US);
-        fmt.setTimeZone(TimeZone.getTimeZone("UTC"));
+        fmt.setTimeZone(utc);
         return wrap(0x17, fmt.format(d).getBytes(StandardCharsets.US_ASCII));
     }
 }

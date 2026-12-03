@@ -40,6 +40,10 @@ jobs:
           architecture: x64
       - name: Synthetic installer regression tests
         run: python -m unittest discover -s installer/tests -v
+      - name: Install builder Python deps and test builder pipeline
+        run: |
+          python -m pip install lz4 attrs fsspec
+          python -m unittest discover -s tests -p 'test_builder_pipeline.py' -v
 
   windows-portable:
     name: Build portable Windows app

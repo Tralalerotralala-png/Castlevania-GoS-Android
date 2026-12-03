@@ -16,6 +16,7 @@ import sys
 import tempfile
 import types
 import unicodedata
+import uuid
 import zipfile
 
 for _opt in (
@@ -326,7 +327,7 @@ def _process_ab_cached(src: Path, dst: Path, rel_key: str, ab_cas: Path, script_
             return
     out_bytes = _convert_ab_single_pass(src.read_bytes())
     out_sha = hashlib.sha256(out_bytes).hexdigest()
-    tmp_cas = ab_cas / f".{cas_key}.{os.getpid()}.tmp"
+    tmp_cas = ab_cas / f".{cas_key}.{uuid.uuid4().hex[:8]}.tmp"
     try:
         tmp_cas.write_bytes(out_bytes)
         os.replace(tmp_cas, cas_file)
@@ -498,9 +499,8 @@ def build_from_ipa(
                         continue
                     rel_movie = "Movie/" + mp.relative_to(movie_dir).as_posix()
                     if rel_movie.startswith("Movie/AppleLogo/"):
-                        zout.write(mp, "assets/" + rel_movie, compress_type=zipfile.ZIP_STORED)
-                    info = zipfile.ZipInfo("assets/gos-payload/" + rel_movie)
-                    info.compress_type = zipfile.ZIP_STORED
+                        zout.writestr(_aligned_zipinfo(zout, "assets/" + rel_movie, align=4), mp.read_bytes())
+                    info = _aligned_zipinfo(zout, "assets/gos-payload/" + rel_movie, align=4)
                     h = hashlib.sha256()
                     sz = 0
                     with mp.open("rb") as src_f, zout.open(info, "w") as dst_f:
@@ -516,8 +516,12 @@ def build_from_ipa(
                     payload_sources.append(("ab/" + ab_p.relative_to(ab_out).as_posix(), ab_p, zipfile.ZIP_STORED))
 
             for rel_name, src_path, comp in payload_sources:
-                info = zipfile.ZipInfo("assets/gos-payload/" + rel_name)
-                info.compress_type = comp
+                arc_payload = "assets/gos-payload/" + rel_name
+                if comp == zipfile.ZIP_STORED:
+                    info = _aligned_zipinfo(zout, arc_payload, align=4)
+                else:
+                    info = zipfile.ZipInfo(arc_payload)
+                    info.compress_type = comp
                 h = hashlib.sha256()
                 sz = 0
                 with src_path.open("rb") as src_f, zout.open(info, "w") as dst_f:

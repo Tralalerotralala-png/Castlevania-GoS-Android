@@ -183,8 +183,10 @@ public class MainActivity extends Activity {
                 PyObject mod = Python.getInstance().getModule("gos_android_ondevice");
                 String res = mod.callAttr("self_check").toString();
                 Log.i(TAG, "python_self_check=" + res);
+                String signerRes = LocalApkSigner.selfTest(this);
+                Log.i(TAG, "signer_self_check=" + signerRes);
             } catch (Throwable t) {
-                Log.e(TAG, "python_self_check failed", t);
+                Log.e(TAG, "startup self_check failed", t);
                 runOnUiThread(() -> statusLabel.setText("Startup error: " + t.getMessage()));
             }
         });

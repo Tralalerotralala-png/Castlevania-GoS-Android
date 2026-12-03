@@ -1,0 +1,96 @@
+"""Unit tests for Windows and on-device Android builder helpers (synthetic inputs only)."""
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+import struct
+import sys
+import tempfile
+import unittest
+import zipfile
+
+REPO = Path(__file__).resolve().parents[1]
+WIN_BUILDER = REPO / "tools" / "builder" / "gos_builder.py"
+ANDROID_PY = REPO / "android-builder" / "app" / "src" / "main" / "python"
+
+
+def _load_module(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+class BuilderPipelineTests(unittest.TestCase):
+    def test_android_ondevice_self_check_and_zip_alignment(self):
+        if str(ANDROID_PY) not in sys.path:
+            sys.path.insert(0, str(ANDROID_PY))
+        try:
+            ondev = _load_module("gos_android_ondevice", ANDROID_PY / "gos_android_ondevice.py")
+        except ModuleNotFoundError as exc:
+            self.skipTest(f"Optional runtime dependency unavailable: {exc}")
+
+        status = ondev.self_check()
+        self.assertTrue(status.startswith("ok UnityPy="), status)
+
+        with tempfile.TemporaryDirectory() as td:
+            out_zip = Path(td) / "aligned.apk"
+            with zipfile.ZipFile(out_zip, "w", allowZip64=False) as zout:
+                for idx in range(6):
+                    name = f"assets/test_{'x' * idx}.bin"
+                    info = ondev._aligned_zipinfo(zout, name, align=4)
+                    zout.writestr(info, b"A" * (idx + 1))
+                # Also verify streaming zout.open(info, "w") keeps 4-byte alignment
+                s_info = ondev._aligned_zipinfo(zout, "assets/streamed.ab", align=4)
+                with zout.open(s_info, "w") as dst:
+                    dst.write(b"STREAMED_PAYLOAD_12345")
+
+            raw = out_zip.read_bytes()
+            with zipfile.ZipFile(out_zip, "r") as zin:
+                for info in zin.infolist():
+                    off = info.header_offset
+                    self.assertEqual(raw[off : off + 4], b"PK\x03\x04")
+                    nlen, xlen = struct.unpack_from("<HH", raw, off + 26)
+                    data_offset = off + 30 + nlen + xlen
+                    self.assertEqual(
+                        data_offset % 4,
+                        0,
+                        f"{info.filename} data_offset={data_offset} is not 4-byte aligned",
+                    )
+
+    def test_target_platform_patch_only_rewrites_version22_ios(self):
+        if str(ANDROID_PY) not in sys.path:
+            sys.path.insert(0, str(ANDROID_PY))
+        try:
+            ondev = _load_module("gos_android_ondevice", ANDROID_PY / "gos_android_ondevice.py")
+        except ModuleNotFoundError as exc:
+            self.skipTest(f"Optional runtime dependency unavailable: {exc}")
+
+        buf = bytearray(96)
+        struct.pack_into(">I", buf, 8, 22)
+        buf[0x30:0x3C] = b"2020.3.30f1\x00"
+        struct.pack_into("<I", buf, 0x3C, 9)  # iOS
+        patched = ondev._patch_serialized_target_platform_bytes(bytes(buf))
+        self.assertEqual(struct.unpack_from("<I", patched, 0x3C)[0], 13)  # Android
+
+        # Non-iOS target should remain untouched
+        struct.pack_into("<I", buf, 0x3C, 5)
+        self.assertEqual(ondev._patch_serialized_target_platform_bytes(bytes(buf)), bytes(buf))
+
+    def test_windows_builder_rejects_invalid_request_schema(self):
+        if not WIN_BUILDER.is_file():
+            self.skipTest("Windows builder source absent")
+        try:
+            wb = _load_module("gos_builder", WIN_BUILDER)
+        except ModuleNotFoundError as exc:
+            self.skipTest(f"Windows builder dependency unavailable: {exc}")
+
+        with self.assertRaises(ValueError):
+            wb._validate_request({"schema": 2})
+        with self.assertRaises(ValueError):
+            wb._validate_request({"schema": 1, "profile_id": "invalid"})
+
+
+if __name__ == "__main__":
+    unittest.main()
