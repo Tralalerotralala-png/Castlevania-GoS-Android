@@ -26,6 +26,7 @@ import java.util.Date;
 import java.util.Locale;
 import java.util.TimeZone;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 
 final class LocalApkSigner {
@@ -89,7 +90,20 @@ final class LocalApkSigner {
         File unsigned = new File(context.getCacheDir(), "signer-selftest-in.zip");
         File signed = new File(context.getCacheDir(), "signer-selftest-out.apk");
         try {
-            try (ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(unsigned))) {
+            try (ZipFile hostApk = new ZipFile(context.getPackageResourcePath());
+                 ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(unsigned))) {
+                ZipEntry manifest = hostApk.getEntry("AndroidManifest.xml");
+                if (manifest != null) {
+                    zos.putNextEntry(new ZipEntry("AndroidManifest.xml"));
+                    try (java.io.InputStream in = hostApk.getInputStream(manifest)) {
+                        byte[] buf = new byte[8192];
+                        int n;
+                        while ((n = in.read(buf)) > 0) {
+                            zos.write(buf, 0, n);
+                        }
+                    }
+                    zos.closeEntry();
+                }
                 zos.putNextEntry(new ZipEntry("assets/check.txt"));
                 zos.write("gosrecomp-signer-check\n".getBytes(StandardCharsets.UTF_8));
                 zos.closeEntry();

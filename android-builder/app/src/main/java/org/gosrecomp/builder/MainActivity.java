@@ -61,6 +61,17 @@ public class MainActivity extends Activity {
         buildUi();
         checkBuiltApk();
         runStartupSelfCheck();
+
+        String testIpa = getIntent() != null ? getIntent().getStringExtra("test_ipa_path") : null;
+        if (testIpa != null && !testIpa.isEmpty()) {
+            File f = new File(testIpa);
+            if (f.isFile()) {
+                ipaLabel.setText("Selected: " + f.getName());
+                runBuildPipeline(f);
+            } else {
+                Log.e(TAG, "TEST_BUILD_ERROR missing file: " + testIpa);
+            }
+        }
     }
 
     private void buildUi() {
@@ -254,14 +265,27 @@ public class MainActivity extends Activity {
 
     private void startBuild() {
         if (busy || selectedIpaUri == null) return;
+        runBuildPipeline(null);
+    }
+
+    private void runBuildPipeline(File directIpaFile) {
+        if (busy) return;
+        if (directIpaFile == null && selectedIpaUri == null) return;
         setBusy(true);
         progressBar.setProgress(10);
         statusLabel.setText("Preparing local workspace…");
 
         executor.execute(() -> {
+            File donorCopy = null;
+            boolean deleteDonorCopy = false;
             try {
                 File runtimeFile = extractRuntimeAssetIfNeeded();
-                File donorCopy = copyUriToCache(selectedIpaUri);
+                if (directIpaFile != null) {
+                    donorCopy = directIpaFile;
+                } else {
+                    donorCopy = copyUriToCache(selectedIpaUri);
+                    deleteDonorCopy = true;
+                }
                 File unsignedApk = new File(getCacheDir(), "game-unsigned.apk");
                 File signedApk = outputApkPath();
 
@@ -280,7 +304,9 @@ public class MainActivity extends Activity {
                         cb
                 );
 
-                donorCopy.delete();
+                if (deleteDonorCopy) {
+                    donorCopy.delete();
+                }
                 runOnUiThread(() -> {
                     progressBar.setProgress(960);
                     statusLabel.setText("Signing GoSRecomp.apk with your persistent local key…");
@@ -289,14 +315,18 @@ public class MainActivity extends Activity {
                 unsignedApk.delete();
 
                 builtApkFile = signedApk;
+                Log.i(TAG, "TEST_BUILD_DONE apk=" + signedApk.getAbsolutePath() + " bytes=" + signedApk.length());
                 runOnUiThread(() -> {
                     progressBar.setProgress(1000);
                     statusLabel.setText("Ready! Built & signed GoSRecomp.apk. Tap Step 3 to install.");
                 });
             } catch (Throwable t) {
-                Log.e(TAG, "Build failed", t);
+                Log.e(TAG, "TEST_BUILD_ERROR " + t.getMessage(), t);
                 runOnUiThread(() -> statusLabel.setText("Build error: " + t.getMessage()));
             } finally {
+                if (deleteDonorCopy && donorCopy != null) {
+                    donorCopy.delete();
+                }
                 setBusy(false);
             }
         });

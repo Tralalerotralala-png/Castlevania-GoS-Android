@@ -375,7 +375,7 @@ def build_from_ipa(
     work.mkdir(parents=True, exist_ok=True)
     ab_cas = work / "ab_cas"
     ab_cas.mkdir(parents=True, exist_ok=True)
-    script_fp = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+    script_fp = hashlib.sha256(b"gos-ondevice-1.0.0-v2").hexdigest()
 
     report(0.03, "Verifying & extracting iOS 1.4.2 IPA…")
     app_dir, fw = _extract_verified_ipa(Path(ipa_path), work / "donor_app")
