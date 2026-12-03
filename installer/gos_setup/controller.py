@@ -54,7 +54,7 @@ def validate_provider_result(result: dict, *, request_id: str, donor, output: Pa
             or result.get("kind") != "game-self-contained-unsigned"
             or result.get("package_id") != package_id
             or result.get("donor_archive_sha256") != donor.archive_sha256
-            or result.get("framework_sha256") != donor.policy.framework_sha256
+            or result.get("framework_sha256") != donor.framework_sha256
             or result.get("metadata_sha256") != donor.policy.metadata_sha256):
         raise SetupError("The builder result does not match this image and build request.")
     apk = contained_file(output, result.get("apk"))
@@ -209,7 +209,7 @@ class SetupController:
                     build_output.mkdir()
                     request = {"schema": 1, "request_id": request_id, "profile_id": donor.profile_id,
                                "donor_archive_sha256": donor.archive_sha256,
-                               "framework_sha256": donor.policy.framework_sha256,
+                               "framework_sha256": donor.framework_sha256,
                                "metadata_sha256": donor.policy.metadata_sha256,
                                "app_directory": str(app), "output_directory": str(build_output),
                                "package_id": provider.package_id, "target_abi": "arm64-v8a",
@@ -246,7 +246,7 @@ class SetupController:
                     unsigned = validate_provider_result(strict_json(reject_links(result_file)), request_id=request_id,
                                                         donor=donor, output=build_output, package_id=provider.package_id)
                     self._emit("Checking the complete game payload…", "audit", 0.60)
-                    audit = audit_apk(unsigned, framework_sha256=donor.policy.framework_sha256,
+                    audit = audit_apk(unsigned, framework_sha256=donor.framework_sha256,
                                       metadata_sha256=donor.policy.metadata_sha256, cancelled=self._cancel)
                     badging = self._runner.run([str(provider.tool("aapt2")), "dump", "badging", str(unsigned)],
                                                cwd=job, label="Unsigned APK manifest verification", timeout=120)
@@ -272,7 +272,7 @@ class SetupController:
                                      "--v3-signing-enabled", "true", "--v4-signing-enabled", "false", "--out", str(signed), str(aligned)],
                                      cwd=job, label="APK signing", env=env, timeout=900)
                     self._emit("Verifying the signed APK…", "verify", 0.90)
-                    signed_audit = audit_apk(signed, framework_sha256=donor.policy.framework_sha256,
+                    signed_audit = audit_apk(signed, framework_sha256=donor.framework_sha256,
                                              metadata_sha256=donor.policy.metadata_sha256, cancelled=self._cancel)
                     if signed_audit != audit:
                         raise SetupError("APK packaging properties changed during alignment or signing.")
@@ -284,7 +284,7 @@ class SetupController:
                                "apk": "GoSRecomp.apk", "sha256": apk_sha, "apk_bytes": signed.stat().st_size,
                                "certificate_sha256": certificate, **manifest, "profile_id": donor.profile_id,
                                "donor_archive_sha256": donor.archive_sha256,
-                               "framework_sha256": donor.policy.framework_sha256,
+                               "framework_sha256": donor.framework_sha256,
                                "metadata_sha256": donor.policy.metadata_sha256,
                                "provider_id": provider.manifest["id"], "provider_version": provider.manifest["version"],
                                "provider_manifest": str(provider.path), "provider_sha256": provider.manifest_sha256,

@@ -682,8 +682,11 @@ def build_apk(req: dict, provider_dir: Path, progress_path: Path | None) -> Path
                     if not mp.is_file():
                         continue
                     rel_movie = "Movie/" + mp.relative_to(movie_dir).as_posix()
-                    if rel_movie.startswith("Movie/AppleLogo/"):
-                        zout.write(mp, "assets/" + rel_movie, compress_type=zipfile.ZIP_STORED)
+                    # Unity's startup VideoPlayer resolves streaming movies before
+                    # the external payload cache is mounted. Keep every movie in
+                    # the direct APK asset namespace as well as the verified
+                    # post-launch payload namespace.
+                    zout.write(mp, "assets/" + rel_movie, compress_type=zipfile.ZIP_STORED)
                     info = zipfile.ZipInfo("assets/gos-payload/" + rel_movie)
                     info.compress_type = zipfile.ZIP_STORED
                     h = hashlib.sha256()

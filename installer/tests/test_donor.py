@@ -119,6 +119,18 @@ class DonorTests(unittest.TestCase):
         self.assertFalse((destination / ".gos-source.ipa").exists())
         self.assertEqual(hashlib.sha256(self.archive.read_bytes()).hexdigest(), report.archive_sha256)
 
+    def test_ios142_framework_alias_is_accepted_and_reported(self):
+        offline = bytearray(fake_framework())
+        offline[-1] ^= 1
+        offline = bytes(offline)
+        alias = hashlib.sha256(offline).hexdigest()
+        self.create(substitutions={FRAMEWORK: offline})
+        policy = replace(self.policy, framework_sha256=hashlib.sha256(b"unused-primary").hexdigest(),
+                         framework_sha256_aliases=(alias,))
+        report = self.inspect(policy=policy)
+        self.assertEqual(report.framework_sha256, alias)
+        self.assertEqual(report.to_dict()["framework_sha256"], alias)
+
     def test_xml_plist_and_no_encryption_command_are_supported(self):
         binary = fake_framework(cryptid=None)
         self.create(substitutions={FRAMEWORK: binary}, plist_format=plistlib.FMT_XML)

@@ -32,6 +32,7 @@ class DonorPolicy:
     version: str = "1.4.2"
     build: str = "101"
     framework_sha256: str = "f331e11ebefafb926135003a1b101b23bbd2ec278f586ffbe1a0be23301c1ffb"
+    framework_sha256_aliases: tuple[str, ...] = ()
     metadata_sha256: str = "d24ac3c50cdcef981d69519ef7f695be39763472495708efcbee5a6cf8df3250"
     # The public evidence pins binary hashes, but does not pin a bundle ID.
     bundle_id: str | None = None
@@ -52,6 +53,10 @@ class DonorPolicy:
                 raise DonorError("Donor policy must pin both SHA-256 identities.")
         object.__setattr__(self, "framework_sha256", self.framework_sha256.lower())
         object.__setattr__(self, "metadata_sha256", self.metadata_sha256.lower())
+        aliases = tuple(value.lower() for value in self.framework_sha256_aliases)
+        if any(not re.fullmatch(r"[0-9a-f]{64}", value) for value in aliases):
+            raise DonorError("Donor policy framework aliases must be SHA-256 values.")
+        object.__setattr__(self, "framework_sha256_aliases", aliases)
         for name in (
             "max_members", "max_archive_bytes", "max_total_bytes", "max_member_bytes",
             "max_ratio", "max_plist_bytes", "max_metadata_bytes",
@@ -65,9 +70,17 @@ class DonorPolicy:
         if not self.profile_id or not isinstance(self.version, str) or not isinstance(self.build, str):
             raise DonorError("Invalid donor profile identity.")
 
+    @property
+    def framework_sha256s(self) -> tuple[str, ...]:
+        return (self.framework_sha256, *self.framework_sha256_aliases)
 
 
-IOS142_POLICY = DonorPolicy()
+
+IOS142_POLICY = DonorPolicy(
+    framework_sha256_aliases=(
+        "7405318fbf7dd777b55243f4ca513020230edd60ccc907dee3d6d2d084f6c528",
+    ),
+)
 BUILD93_POLICY = DonorPolicy(
     profile_id="ios-1.4.1-build93",
     version="1.4.1",
@@ -99,10 +112,11 @@ class DonorReport:
     expanded_bytes: int
     file_count: int
     policy: DonorPolicy = field(repr=False)
+    matched_framework_sha256: str | None = field(default=None, repr=False)
 
     @property
     def framework_sha256(self) -> str:
-        return self.policy.framework_sha256.lower()
+        return (self.matched_framework_sha256 or self.policy.framework_sha256).lower()
 
     @property
     def metadata_sha256(self) -> str:
@@ -296,7 +310,7 @@ def _read_bounded(archive: zipfile.ZipFile, info: zipfile.ZipInfo, limit: int) -
     return data
 
 
-def _framework(archive: zipfile.ZipFile, info: zipfile.ZipInfo, policy: DonorPolicy, cancelled=None) -> None:
+def _framework(archive: zipfile.ZipFile, info: zipfile.ZipInfo, policy: DonorPolicy, cancelled=None) -> str:
     with archive.open(info) as stream:
         header = stream.read(32)
         if len(header) != 32:
@@ -349,8 +363,10 @@ def _framework(archive: zipfile.ZipFile, info: zipfile.ZipInfo, policy: DonorPol
             if size > info.file_size:
                 raise DonorError("UnityFramework exceeds its declared size.")
             digest.update(chunk)
-        if size != info.file_size or digest.hexdigest() != policy.framework_sha256.lower():
+        matched = digest.hexdigest()
+        if size != info.file_size or matched not in policy.framework_sha256s:
             raise DonorError(f"UnityFramework does not match the supported iOS {policy.version} image.")
+        return matched
 
 
 def _metadata(archive: zipfile.ZipFile, info: zipfile.ZipInfo, policy: DonorPolicy, cancelled=None) -> None:
@@ -433,13 +449,14 @@ def inspect_donor(path: Path, *, policy: DonorPolicy | None = None, cancelled=No
                 if len(metadata_candidates) != 1:
                     raise DonorError("The application must contain exactly one supported IL2CPP metadata file.")
                 metadata_name = metadata_candidates[0]
-                _framework(archive, entries[framework_name], policy, cancelled)
+                framework_sha256 = _framework(archive, entries[framework_name], policy, cancelled)
                 _metadata(archive, entries[metadata_name], policy, cancelled)
                 app_files = [info for name, info in entries.items() if name.startswith(app_root + "/") and not info.is_dir()]
                 report = DonorReport(
                     path, archive_hash, archive_size, policy.profile_id, version, build,
                     bundle_id, app_root, framework_name, metadata_name,
                     sum(info.file_size for info in app_files), len(app_files), policy,
+                    framework_sha256,
                 )
             if _stat_identity(before) != _stat_identity(os.fstat(stream.fileno())):
                 raise DonorError("The game image changed during inspection.")

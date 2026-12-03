@@ -59,13 +59,13 @@
 | `global-metadata.dat` SHA-256 | `d24ac3c50cdcef981d69519ef7f695be39763472495708efcbee5a6cf8df3250` |
 | Android Package ID | `org.gosrecomp.android` (ARM64 `arm64-v8a`, `minSdk 26`) |
 
-> **Note on `.ipa` variants:** Only the unmodified original iOS 1.4.2 `.ipa` (`f331e11e...`) is currently accepted. Pre-patched iOS "offline" `.ipa` builds (whose `UnityFramework` hashes to `7405318f...` because of 27 patched bytes in iOS `__TEXT,__text`, while `Data/` assets and `global-metadata.dat` remain identical) are currently rejected by the checksum guard and are planned to be accepted in a future update.
+> **Note on `.ipa` variants:** The builder accepts both the unmodified original iOS 1.4.2 `.ipa` (`f331e11e...`) and the compatible offline-patched variant (`7405318f...`). The pinned iOS 1.4.2 metadata and asset identities are still required.
 
 ---
 
 ## Known Issues
 
-* **Startup Video Error Loop ([#3](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/3)):** Some devices show `"An error occurred when trying to play the video."` after the initial file check and cannot dismiss the dialog with **Close**. Tracked for investigation and fix.
+* **Startup Video Error Loop ([#3](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/3)):** Startup movies are now placed in both the direct APK asset namespace and the verified external payload namespace. Device-specific media codec failures may still require follow-up.
 * **Controller Mapping & Remapping ([#2](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/2)):** External/handheld gamepad mapping and in-game control remapping are incomplete on Android and tracked for a future update. *(DS-style dual-screen custom map/bestiary UI mods remain out of scope.)*
 * **Bluetooth Headphone BGM Routing:** Connecting Bluetooth headphones mid-session can pause background music while sound effects continue playing. Workaround: connect Bluetooth headphones before launching the game.
 * **Wider Hardware & Late-Campaign Coverage:** Broader cross-GPU validation and late-campaign regression checks are ongoing.

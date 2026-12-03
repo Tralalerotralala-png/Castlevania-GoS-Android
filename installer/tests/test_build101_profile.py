@@ -57,6 +57,10 @@ class ios142ProfileTests(unittest.TestCase):
             p.metadata_sha256,
             "d24ac3c50cdcef981d69519ef7f695be39763472495708efcbee5a6cf8df3250",
         )
+        self.assertIn(
+            "7405318fbf7dd777b55243f4ca513020230edd60ccc907dee3d6d2d084f6c528",
+            p.framework_sha256s,
+        )
         self.assertEqual(donor.DonorPolicy().profile_id, "ios-1.4.2")
         self.assertEqual(donor.SUPPORTED_POLICIES[0], donor.IOS142_POLICY)
         self.assertEqual(donor.BUILD93_POLICY.profile_id, "ios-1.4.1-build93")

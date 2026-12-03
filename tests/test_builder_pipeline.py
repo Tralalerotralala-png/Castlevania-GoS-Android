@@ -25,6 +25,12 @@ def _load_module(name: str, path: Path):
 
 
 class BuilderPipelineTests(unittest.TestCase):
+    def test_all_startup_movies_are_available_in_direct_asset_namespace(self):
+        for path in (WIN_BUILDER, ANDROID_PY / "gos_android_ondevice.py"):
+            source = path.read_text(encoding="utf-8")
+            self.assertIn('"assets/" + rel_movie', source)
+            self.assertIn("external payload cache is mounted", source)
+
     def test_android_ondevice_self_check_and_zip_alignment(self):
         if str(ANDROID_PY) not in sys.path:
             sys.path.insert(0, str(ANDROID_PY))

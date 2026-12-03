@@ -38,6 +38,10 @@ import lz4.block  # noqa: E402
 import convert_shaders_gles3  # noqa: E402
 
 FRAMEWORK_SHA256 = "f331e11ebefafb926135003a1b101b23bbd2ec278f586ffbe1a0be23301c1ffb"
+FRAMEWORK_SHA256_ALIASES = {
+    FRAMEWORK_SHA256,
+    "7405318fbf7dd777b55243f4ca513020230edd60ccc907dee3d6d2d084f6c528",
+}
 METADATA_SHA256 = "d24ac3c50cdcef981d69519ef7f695be39763472495708efcbee5a6cf8df3250"
 
 GFX_OPENGLES3 = 11
@@ -125,7 +129,7 @@ def _extract_verified_ipa(ipa_path: Path, app_out: Path) -> tuple[Path, Path]:
                 shutil.copyfileobj(src_f, dst_f, length=1024 * 1024)
 
     fw = app_out / "Frameworks" / "UnityFramework.framework" / "UnityFramework"
-    if not fw.is_file() or _sha256_file(fw) != FRAMEWORK_SHA256:
+    if not fw.is_file() or _sha256_file(fw) not in FRAMEWORK_SHA256_ALIASES:
         raise RuntimeError("Unsupported game IPA: UnityFramework checksum does not match iOS 1.4.2.")
     meta_cands = [
         app_out / "Data" / "Managed" / "Metadata" / "global-metadata.dat",
@@ -599,8 +603,11 @@ def build_from_ipa(
                     if not mp.is_file():
                         continue
                     rel_movie = "Movie/" + mp.relative_to(movie_dir).as_posix()
-                    if rel_movie.startswith("Movie/AppleLogo/"):
-                        zout.writestr(_aligned_zipinfo(zout, "assets/" + rel_movie, align=4), mp.read_bytes())
+                    # Unity's startup VideoPlayer resolves streaming movies before
+                    # the external payload cache is mounted. Keep every movie in
+                    # the direct APK asset namespace as well as the verified
+                    # post-launch payload namespace.
+                    zout.writestr(_aligned_zipinfo(zout, "assets/" + rel_movie, align=4), mp.read_bytes())
                     info = _aligned_zipinfo(zout, "assets/gos-payload/" + rel_movie, align=4)
                     h = hashlib.sha256()
                     sz = 0

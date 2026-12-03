@@ -59,9 +59,9 @@ This project brings the complete, self-contained **iOS 1.4.2** edition natively 
 
 The story, hub, quests, in-game store, summons, roster, upgrades, and particle effects run on ARM64 Android hardware. Known items still being tracked:
 
-- **Unmodified `.ipa` required (for now):** Currently only the unmodified original **iOS 1.4.2** `.ipa` (`UnityFramework` SHA-256 `f331e11e...`) passes validation; pre-patched iOS "offline" `.ipa` variants (`7405318f...`) are currently rejected by the checksum check and are planned to be accepted in an upcoming update.
+- **Supported `.ipa` variants:** The builder accepts the unmodified original **iOS 1.4.2** `.ipa` (`f331e11e...`) and the compatible offline-patched variant (`7405318f...`). Both must contain the pinned iOS 1.4.2 metadata and assets.
 - **Controller mapping & remapping ([#2](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/2)):** Physical gamepad button mapping and in-game control remapping are currently incomplete on Android and tracked for an upcoming update. *(Dual-screen DS-style custom map/bestiary features are out of scope.)*
-- **Startup video playback error loop ([#3](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/3)):** On some devices, after the initial file verification finishes, an `"An error occurred when trying to play the video."` popup appears and stays stuck even when tapping **Close**â€”tracked for investigation and fix.
+- **Startup video playback:** Startup movies are now emitted into both the direct APK asset namespace and the verified external payload namespace. Devices that still report the video dialog should include the device model and Android media codec details in an issue.
 - **Bluetooth audio routing:** connecting Bluetooth headphones mid-session can mute background music while sound effects continue playing. Workaround: connect Bluetooth headphones before launching the game.
 - **Wider device & late-campaign testing:** broader GPU/Android coverage and late-campaign regression checks remain ongoing.
 
@@ -74,10 +74,6 @@ The story, hub, quests, in-game store, summons, roster, upgrades, and particle e
 ## Reporting bugs
 
 Include your Android version, GPU family, release version, reproduction steps, and expected vs. observed behavior. Keep reports text-onlyâ€”never attach original `.ipa` files, `.apk` files, game assets, serial numbers, or personal save data.
-
-## Support
-
-If you find my open-source tools and projects useful, you can support ongoing development on [Ko-fi](https://ko-fi.com/jukenews). Donations are completely optional and never required.
 
 ## Support
 
