@@ -25,6 +25,24 @@ def _load_module(name: str, path: Path):
 
 
 class BuilderPipelineTests(unittest.TestCase):
+    def test_ios142_accepts_original_and_offline_framework_hashes(self):
+        """Keep the on-device donor gate aligned with the desktop policy."""
+        if str(ANDROID_PY) not in sys.path:
+            sys.path.insert(0, str(ANDROID_PY))
+        try:
+            ondev = _load_module("gos_android_ondevice", ANDROID_PY / "gos_android_ondevice.py")
+        except ModuleNotFoundError as exc:
+            self.skipTest(f"Optional runtime dependency unavailable: {exc}")
+
+        self.assertEqual(
+            ondev.FRAMEWORK_SHA256,
+            "f331e11ebefafb926135003a1b101b23bbd2ec278f586ffbe1a0be23301c1ffb",
+        )
+        self.assertIn(
+            "7405318fbf7dd777b55243f4ca513020230edd60ccc907dee3d6d2d084f6c528",
+            ondev.FRAMEWORK_SHA256_ALIASES,
+        )
+
     def test_all_startup_movies_are_available_in_direct_asset_namespace(self):
         for path in (WIN_BUILDER, ANDROID_PY / "gos_android_ondevice.py"):
             source = path.read_text(encoding="utf-8")
