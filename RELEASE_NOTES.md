@@ -75,6 +75,8 @@ The startup-video codec issue and Bluetooth headphone BGM routing remain device-
 
 ## Known Issues
 
+**Later release advisory (Dec 4, 2026):** The [v1.1.1 Android builder download](../../releases/tag/v1.1.1) still contains the old 2 GiB cutoff. The tagged source has the classic-ZIP change, but the downloadable APK does not. For large builds use Windows, and see the [technical explanation and release checks](BUILDING.md#large-apk-packaging-android-builder).
+
 * **Startup Video Error Loop ([#3](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/3)):** Startup movies are now placed in both the direct APK asset namespace and the verified external payload namespace. Device-specific media codec failures may still require follow-up.
 * **Controller input bridge (`v1.1.1`):** The bundled Unity activity forwards Android `SOURCE_GAMEPAD`/`SOURCE_JOYSTICK` key and generic-motion events to Unity, including standard button and axis events. The Java bridge is smoke-tested on an authorized POCO device, but blank **Gamepad Info** labels identify the still-missing native iOS 1.4.2 `gsJoystick` mapping/remap hook. *(DS-style dual-screen custom map/bestiary UI mods remain out of scope.)*
 * **Bluetooth Headphone BGM Routing:** Connecting Bluetooth headphones mid-session can pause background music while sound effects continue playing. Workaround: connect Bluetooth headphones before launching the game.
