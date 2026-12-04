@@ -20,7 +20,7 @@ The Windows builder source at `391ca8f` produced a classic ZIP APK larger than 2
 
 The v1.0.1 Windows bundle's zipalign could not open this APK. Android SDK Build Tools 35.0.0 aligned and signed it successfully. Update the Windows tool bundle and repeat through GoSSetup before promoting the development build.
 
-The signed `org.gosrecomp.android` APK (versionCode 110, versionName `1.1.0-dev`, SHA-256 `c45aa96b21949810ac3ae69eda00bcb2e6fb236e08846ed093be9fbf4f6229ed`) installed over USB on POCO and reached UnityPlayerActivity after first-launch extraction. The Android on-device builder and the startup-video error on affected hardware still need end-to-end testing.
+The signed `org.gosrecomp.android` APK (versionCode 110, versionName `1.1.0-dev`, SHA-256 `c45aa96b21949810ac3ae69eda00bcb2e6fb236e08846ed093be9fbf4f6229ed`) installed over USB on POCO and reached UnityPlayerActivity after first-launch extraction. The refreshed controller build below supersedes this test artifact.
 
 Future generated iOS 1.4.2 APKs use version names `1.4.2-recompv1`, then `1.4.2-recompv2`, `1.4.2-recompv3`, and so on. Only the final release digit changes between compatible updates. The generated file remains `GoSRecomp.apk` for installer replacement compatibility.
 

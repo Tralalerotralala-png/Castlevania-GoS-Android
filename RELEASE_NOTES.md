@@ -66,7 +66,7 @@
 ## Known Issues
 
 * **Startup Video Error Loop ([#3](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/3)):** Startup movies are now placed in both the direct APK asset namespace and the verified external payload namespace. Device-specific media codec failures may still require follow-up.
-* **Controller Mapping & Remapping ([#2](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/2)):** External/handheld gamepad mapping and in-game control remapping are incomplete on Android and tracked for a future update. *(DS-style dual-screen custom map/bestiary UI mods remain out of scope.)*
+* **Controller input bridge (`v1.1.1`):** The bundled Unity activity now forwards Android `SOURCE_GAMEPAD`/`SOURCE_JOYSTICK` key and generic-motion events to Unity, including standard button and axis events. The bridge is installed and smoke-tested on an authorized POCO device; verify individual controller layouts in **Gamepad Info** because vendor-specific remap behavior remains under test. *(DS-style dual-screen custom map/bestiary UI mods remain out of scope.)*
 * **Bluetooth Headphone BGM Routing:** Connecting Bluetooth headphones mid-session can pause background music while sound effects continue playing. Workaround: connect Bluetooth headphones before launching the game.
 * **Wider Hardware & Late-Campaign Coverage:** Broader cross-GPU validation and late-campaign regression checks are ongoing.
 * **ComputeShader Parity:** The 12 Metal-only PostProcessing `ComputeShader` assets remain deferred unless a later stage requires GLES 3.1 compute translation.
