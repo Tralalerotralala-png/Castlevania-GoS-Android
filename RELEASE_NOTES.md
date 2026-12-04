@@ -2,7 +2,7 @@
 
 ## v1.1.1 controller and large-APK refresh
 
-* **Controller input:** The bundled Unity activity forwards standard Android `SOURCE_GAMEPAD`/`SOURCE_JOYSTICK` key and generic-motion events to Unity. The refreshed build was installed on an authorized POCO and reached `UnityPlayerActivity`; verify vendor-specific bindings in **Gamepad Info**.
+* **Controller input:** The bundled Unity activity forwards standard Android `SOURCE_GAMEPAD`/`SOURCE_JOYSTICK` key and generic-motion events to Unity. The refreshed build reaches `UnityPlayerActivity`, but the iOS 1.4.2 native `gsJoystick` action/remap table is still missing, so **Gamepad Info** can show blank labels. Controller compatibility is not claimed until that native provider hook is verified on a physical pad.
 * **Large APK delivery:** The Windows provider and Android builder retain the ZIP64 limit fix required for iOS 1.4.2 outputs above 2 GiB. The release ZIP contains the refreshed runtime and `GoSSetup.exe`; game data is still read only from the user's own iOS 1.4.2 `.ipa`.
 * **Build identity:** Generated APK is `org.gosrecomp.android`, `1.4.2-recompv2`, versionCode `102`. The existing Slot 1 save was backed up and restored during device validation.
 
@@ -76,7 +76,7 @@ The startup-video codec issue and Bluetooth headphone BGM routing remain device-
 ## Known Issues
 
 * **Startup Video Error Loop ([#3](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/3)):** Startup movies are now placed in both the direct APK asset namespace and the verified external payload namespace. Device-specific media codec failures may still require follow-up.
-* **Controller input bridge (`v1.1.1`):** The bundled Unity activity now forwards Android `SOURCE_GAMEPAD`/`SOURCE_JOYSTICK` key and generic-motion events to Unity, including standard button and axis events. The bridge is installed and smoke-tested on an authorized POCO device; verify individual controller layouts in **Gamepad Info** because vendor-specific remap behavior remains under test. *(DS-style dual-screen custom map/bestiary UI mods remain out of scope.)*
+* **Controller input bridge (`v1.1.1`):** The bundled Unity activity forwards Android `SOURCE_GAMEPAD`/`SOURCE_JOYSTICK` key and generic-motion events to Unity, including standard button and axis events. The Java bridge is smoke-tested on an authorized POCO device, but blank **Gamepad Info** labels identify the still-missing native iOS 1.4.2 `gsJoystick` mapping/remap hook. *(DS-style dual-screen custom map/bestiary UI mods remain out of scope.)*
 * **Bluetooth Headphone BGM Routing:** Connecting Bluetooth headphones mid-session can pause background music while sound effects continue playing. Workaround: connect Bluetooth headphones before launching the game.
 * **Wider Hardware & Late-Campaign Coverage:** Broader cross-GPU validation and late-campaign regression checks are ongoing.
 * **ComputeShader Parity:** The 12 Metal-only PostProcessing `ComputeShader` assets remain deferred unless a later stage requires GLES 3.1 compute translation.

@@ -81,14 +81,7 @@ IOS142_POLICY = DonorPolicy(
         "7405318fbf7dd777b55243f4ca513020230edd60ccc907dee3d6d2d084f6c528",
     ),
 )
-BUILD93_POLICY = DonorPolicy(
-    profile_id="ios-1.4.1-build93",
-    version="1.4.1",
-    build="93",
-    framework_sha256="8bf42e69297c290bc84426228f63e50630a4d9fea387b6bd50ed22679fa49a15",
-    metadata_sha256="3a29db46bffaef7b897c6d564a2b11e43a42510ba5b48d4910cb4353fae1cb02",
-)
-SUPPORTED_POLICIES: tuple[DonorPolicy, ...] = (IOS142_POLICY, BUILD93_POLICY)
+SUPPORTED_POLICIES: tuple[DonorPolicy, ...] = (IOS142_POLICY,)
 
 
 def policy_for_profile(profile_id: str) -> DonorPolicy:

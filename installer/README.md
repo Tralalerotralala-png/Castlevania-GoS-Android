@@ -13,7 +13,7 @@ Extract `GoSSetup-Windows-x64-preview.zip`, then open **GoSSetup.exe**. It is on
 The ZIP has only four files: `GoSSetup.exe`, a short `README.txt`, complete `THIRD_PARTY_NOTICES.txt`, and `BUILD_INFO.json` with source/dependency provenance and file hashes. Keep the notices with redistributed copies. A separate `.sha256` file verifies the complete download.
 
 1. Drop your lawfully obtained compatible original iOS 1.4.2 `.ipa` into the altar drop zone, or choose **Browse…**.
-2. Select **Check game file**. The primary supported input profile is **iOS 1.4.2** (legacy iOS 1.4.1 detection is retained internally for compatibility). Matching a filename or version number alone is insufficient; the donor binary and metadata identities are checked.
+2. Select **Check game file**. The supported input profile is **iOS 1.4.2 / iOS 1.4.2**. Matching a filename or version number alone is insufficient; the donor binary and metadata identities are checked.
 3. With a complete trusted Android build provider available, choose the output folder and select **Prepare Android APK**. This preview clearly reports when the provider is missing.
 4. After a successful build, transfer the resulting APK to your phone or select a connected, authorized Android device and choose **Install**. USB installation requires locally available Android platform tools and signing verification tools configured by the maintainer.
 

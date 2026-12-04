@@ -197,7 +197,7 @@ class DonorTests(unittest.TestCase):
         self.reject()
 
     def test_wrong_version_and_build_rejected(self):
-        for properties in ({"CFBundleShortVersionString": "1.4.1"}, {"CFBundleVersion": "102"}, {"CFBundleVersion": 101}):
+        for properties in ({"CFBundleShortVersionString": "1.4.0"}, {"CFBundleVersion": "102"}, {"CFBundleVersion": 101}):
             with self.subTest(properties=properties):
                 self.create(properties=properties)
                 self.reject()

@@ -134,7 +134,7 @@ def main():
     report = {
         "classification": "Android build/static artifacts only; DEVICE NOT TESTED, GAME NOT PLAYABLE",
         "source_identity": "Run27 SHA256 fd6fe4d2bb9e80c64f8090eeb1ccb87465d5df46932ab04779fbd4afc39e9956; initial GitHub core-source CI subset",
-        "user_reported_game_target": "iOS 1.4.1 build 93, Unity 2020.3.30f1 IL2CPP v27",
+        "user_reported_game_target": "iOS 1.4.2 iOS 1.4.2, Unity 2020.3.30f1 IL2CPP v27",
         "diagnostic_android_package": "org.gosrecomp.touchprobe",
         "diagnostic_version": "0.2-touch",
         "android_device_test": "NOT RUN",

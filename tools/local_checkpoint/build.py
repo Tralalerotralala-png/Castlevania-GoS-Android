@@ -24,7 +24,7 @@ JAVA = PLAYER / "OpenJDK/bin"
 PLATFORM = PLAYER / "SDK/platforms/android-30/android.jar"
 BASE = Path(os.environ["GOS_BASE_APK"])
 PACK = Path(os.environ["GOS_ASSET_PACK"])
-IMAGE = ROOT / "ios141/extracted/UnityFramework"
+IMAGE = ROOT / "ios142/extracted/UnityFramework"
 NS = "{http://schemas.android.com/apk/res/android}"
 PKG = "org.gosrecomp.unityhostprobe"
 
@@ -89,7 +89,7 @@ def build_manifest(tmp):
     run(TOOLS/"aapt2.exe", "compile", "--dir", HOST/"launcher/src/main/res", "-o", compiled)
     run(TOOLS/"aapt2.exe", "link", "-o", linked, "-I", PLATFORM, "--manifest", manifest,
         "--min-sdk-version", "26", "--target-sdk-version", "30", "--version-code", "1",
-        "--version-name", "1.4.1-local", compiled)
+        "--version-name", "1.4.2-local", compiled)
     def ids(apk):
         output = subprocess.check_output([str(TOOLS/"aapt2.exe"), "dump", "resources", str(apk)], text=True)
         return set(re.findall(r"resource (0x[0-9a-f]+ \S+)", output))

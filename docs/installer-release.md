@@ -44,7 +44,7 @@ The primary supported original target is **iOS 1.4.2**, Unity 2020.3.30f1, IL2CP
 - `UnityFramework` SHA-256: `f331e11ebefafb926135003a1b101b23bbd2ec278f586ffbe1a0be23301c1ffb`
 - `global-metadata.dat` SHA-256: `d24ac3c50cdcef981d69519ef7f695be39763472495708efcbee5a6cf8df3250`
 
-Legacy iOS 1.4.1 (build 93) policy definitions remain available internally for regression compatibility. The archive container itself is hashed per import because valid archive wrappers can differ. Binary pins are not proof of entitlement or a complete asset inventory. Input must already be readable; the installer does not decrypt an encrypted executable.
+The archive container itself is hashed per import because valid archive wrappers can differ. Binary pins are not proof of entitlement or a complete asset inventory. Input must already be readable; the installer does not decrypt an encrypted executable.
 
 The upstream project's published target is **macOS 1.4.2 to Windows x64**. Its
 public setup flow and runtime cannot be assumed to implement iOS-to-Android.

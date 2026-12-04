@@ -12,7 +12,7 @@ from pathlib import Path
 from .common import SetupError, contained_file, hash_string, reject_links, sha256_file, strict_json
 
 PROFILE = "ios-1.4.2"
-SUPPORTED_PROFILES = (PROFILE, "ios-1.4.1-build93")
+SUPPORTED_PROFILES = (PROFILE,)
 PUBLIC_PACKAGE = "org.gosrecomp.android"
 REQUIRED_TOOLS = {"java", "keytool", "zipalign", "apksigner_jar", "aapt2"}
 

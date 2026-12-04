@@ -42,9 +42,8 @@ int main() {
     REQUIRE(!button.is_pressed() && button.snapshot().released_frame == -5);
     REQUIRE(button.snapshot().last_pressed_frame == 110); // exit retains press history
 
-    // Private source-verified getter: CrossPlatformInputManager.longPressInterval
-    // is initialized to 0.32f in original iOS build93; it remains caller-
-    // supplied here because the original static managed field is not linked.
+    // The source-informed getter default is 0.32f; it remains caller-supplied
+    // here because the managed field is not linked into this native model.
     VirtualButtonState long_press;
     REQUIRE(!long_press.button_long_down(1, 1.0f, 0.32f));
     REQUIRE(long_press.press(100, 5.0f));

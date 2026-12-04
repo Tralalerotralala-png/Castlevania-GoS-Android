@@ -16,10 +16,8 @@ def require_ios142(request):
     return PROFILE
 
 
-def bind_source(source):
-    """Replace only the exact donor-selection boundary; refuse source drift."""
-    old = '    profile_id = req.get("profile_id", "ios-1.4.1-build93")'
-    new = '    from ios142_request_guard import require_ios142\n    profile_id = require_ios142(req)'
-    if source.count(old) != 1:
-        raise ValueError("Recheck the canonical donor-selection boundary")
-    return source.replace(old, new, 1)
+def validate_request_source(source):
+    """Require the iOS 1.4.2 guard to be called by a provider entry point."""
+    if not isinstance(source, str) or "require_ios142" not in source:
+        raise ValueError("iOS 1.4.2 identity guard is not wired into the provider")
+    return source

@@ -149,7 +149,7 @@ class DiagnosticBoundaryTests(unittest.TestCase):
         self.assertFalse(captured)
 
     def test_playable_package_version_is_not_a_probe(self):
-        report, captured = self.exercise(version="1.4.1-local")
+        report, captured = self.exercise(version="1.4.2-local")
         self.assertEqual(report["status"], "BLOCKED")
         self.assertIn("not the selected diagnostic", report["error"])
         self.assertFalse(report["device_test_observed"])
