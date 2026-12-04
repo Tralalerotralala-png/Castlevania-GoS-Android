@@ -26,7 +26,7 @@ This project brings the complete, self-contained **iOS 1.4.2** edition natively 
 
 ### Generated APK release identity
 
-The generated game APK uses the iOS 1.4.2 iOS 1.4.2 identity `1.4.2-recompv1`. Each subsequent compatible update increments only the final release digit, such as `1.4.2-recompv2` and `1.4.2-recompv3`. The output filename remains `GoSRecomp.apk` so GoSSetup and the Android builder can replace it safely.
+The generated game APK uses the iOS 1.4.2 iOS 1.4.2 identity `1.4.2-recompv2` in the current release. Each subsequent compatible update increments only the final release digit, such as `1.4.2-recompv3`. The output filename remains `GoSRecomp.apk` so GoSSetup and the Android builder can replace it safely.
 
 ### What you need before starting
 - A **Windows 10 or 11 (64-bit) PC**.
@@ -37,7 +37,7 @@ The generated game APK uses the iOS 1.4.2 iOS 1.4.2 identity `1.4.2-recompv1`. E
 ### Steps
 1. **Download the Windows setup & builder package:**
    - Open the [**Releases**](../../releases) page on GitHub.
-   - Download **`GoSRecomp-Android-1.1.0-Windows-x64-refresh.zip`** (do **not** download "Source code" unless you are a developer building from source).
+   - Download **`GoSRecomp-Android-1.1.1-Windows-x64-controller.zip`** (do **not** download "Source code" unless you are a developer building from source).
    - Right-click the `.zip` file â†’ **Extract Allâ€¦** into a new, empty folder on your PC (for example, `C:\GoSSetup`). Keep `GoSSetup.exe` and the `providers` folder together in that extracted folder.
 2. **Open `GoSSetup.exe`:**
    - Double-click **`GoSSetup.exe`** inside that extracted folder.
@@ -54,7 +54,7 @@ The generated game APK uses the iOS 1.4.2 iOS 1.4.2 identity `1.4.2-recompv1`. E
    - In `GoSSetup.exe`, click **Refresh**, pick your phone from the dropdown, and click **Install**. Your existing saves and app data are never wiped.
 
 ### Option B: Build Directly on Your Android Phone (No PC Needed)
-1. Download **`GoSBuilder-Android-1.1.0-arm64.apk`** from the [**Releases**](../../releases) page directly on your phone (Android 8.0+ ARM64, ~5 GB free space recommended during conversion) and install it.
+1. Download **`GoSBuilder-Android-1.1.1-arm64.apk`** from the [**Releases**](../../releases) page directly on your phone (Android 8.0+ ARM64, ~5 GB free space recommended during conversion) and install it.
 2. Open **GoSRecomp Builder**, tap **1. Select iOS 1.4.2 .ipa**, and pick your unmodified **iOS 1.4.2** `.ipa` file.
 3. Tap **2. Build GoSRecomp.apk** and wait a few minutes while it converts your game assets/shaders locally and signs the APK with your phone's local key.
 4. Tap **3. Install GoSRecomp.apk** when finished (allow "Install unknown apps" for GoSRecomp Builder if prompted).

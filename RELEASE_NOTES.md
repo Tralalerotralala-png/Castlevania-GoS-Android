@@ -1,4 +1,14 @@
-# Castlevania: Grimoire of Souls (Android ARM64) — v1.1.0 Release Notes
+# Castlevania: Grimoire of Souls (Android ARM64) — v1.1.1 Release Notes
+
+## v1.1.1 controller and large-APK refresh
+
+* **Controller input:** The bundled Unity activity forwards standard Android `SOURCE_GAMEPAD`/`SOURCE_JOYSTICK` key and generic-motion events to Unity. The refreshed build was installed on an authorized POCO and reached `UnityPlayerActivity`; verify vendor-specific bindings in **Gamepad Info**.
+* **Large APK delivery:** The Windows provider and Android builder retain the ZIP64 limit fix required for iOS 1.4.2 outputs above 2 GiB. The release ZIP contains the refreshed runtime and `GoSSetup.exe`; game data is still read only from the user's own iOS 1.4.2 `.ipa`.
+* **Build identity:** Generated APK is `org.gosrecomp.android`, `1.4.2-recompv2`, versionCode `102`. The existing Slot 1 save was backed up and restored during device validation.
+
+The startup-video codec issue and Bluetooth headphone BGM routing remain device-specific follow-ups.
+
+---
 
 > **You need your own copy of the game:** the unmodified **iOS 1.4.2** `.ipa`.
 > This release bundles `GoSSetup.exe` and the local standalone BYO-IPA builder (`providers/`). No copyrighted Konami game assets, original iOS `.ipa` files/executables, or save data are included—all game asset/shader conversion happens locally on your PC using your own `.ipa`.
