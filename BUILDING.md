@@ -24,6 +24,8 @@ The signed `org.gosrecomp.android` APK (versionCode 110, versionName `1.1.0-dev`
 
 Future generated iOS 1.4.2 APKs use version names `1.4.2-recompv1`, then `1.4.2-recompv2`, `1.4.2-recompv3`, and so on. Only the final release digit changes between compatible updates. The generated file remains `GoSRecomp.apk` for installer replacement compatibility.
 
+Tools refresh, 2026-12-04: the Windows provider was rebuilt from source with the malformed texture-call guard and Android SDK Build Tools 35.0.0. A full build converted 7,585 AssetBundles and produced a signed `org.gosrecomp.android` APK named `GoSRecomp-1.4.2-recompv1.apk` with SHA-256 `c93b79ee688a0260615dc090ccc1c6ee3a4fc1182799b4b9bd38091999d2a1de`. The Android builder was repacked with the same shader guard and verified with matching embedded bytecode. The generated game APK is a private test artifact and is not part of the source tree.
+
 ### Active work: restore 1.4.1 behavior in 1.4.2
 
 - **Primary Android donor:** lawfully obtained **iOS 1.4.2 / iOS 1.4.2** (`ios-1.4.2`, ARM64 Mach-O `UnityFramework` SHA-256 `f331e11ebefafb926135003a1b101b23bbd2ec278f586ffbe1a0be23301c1ffb`, IL2CPP `global-metadata.dat` v27 SHA-256 `d24ac3c50cdcef981d69519ef7f695be39763472495708efcbee5a6cf8df3250`, Unity 2020.3.30f1). The working 1.4.1 installation (`org.gosrecomp.renderertrial`) is a protected reference, not a target to rebuild or modify. `GoSSetup` defaults to iOS 1.4.2 while retaining Build 93 as a secondary profile.

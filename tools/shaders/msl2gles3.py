@@ -109,6 +109,8 @@ def _rewrite_tex_call(m, args):
         else:
             plain.append(a)
     if method == "read":
+        if not plain:
+            raise Unsupported(f"{tex}.read has no coordinate argument")
         coord = plain[0]
         lod = plain[1] if len(plain) > 1 else "0"
         if is_array:
@@ -119,13 +121,19 @@ def _rewrite_tex_call(m, args):
             return f"texelFetch({tex}, ivec3({coord}), int({lod}))"
         return f"texelFetch({tex}, ivec2({coord}), int({lod}))"
     # .sample / .sample_compare: plain = [sampler, coord, ...]
+    if len(plain) < 2:
+        raise Unsupported(f"{tex}.{method} has no sampler or coordinate argument")
     coord = plain[1]
     rest = plain[2:]
     if is_array:
+        if not rest:
+            raise Unsupported(f"{tex}.{method} has no array slice argument")
         slc = rest[0]
         rest = rest[1:]
         coord = f"vec3({coord}, float({slc}))"
     if method == "sample_compare":
+        if not rest:
+            raise Unsupported(f"{tex}.sample_compare has no reference argument")
         ref = rest[0]
         off = rest[1] if len(rest) > 1 else None
         pcoord = f"vec3({coord}, {ref})" if kind == "depth2d" else f"vec4({coord}, {ref})"

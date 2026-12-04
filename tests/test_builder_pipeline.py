@@ -163,6 +163,15 @@ class BuilderPipelineTests(unittest.TestCase):
         self.assertNotIn("_bfeU", trimmed)
         self.assertNotIn("_safe_rsqrt", trimmed)
 
+    def test_msl2gles3_rejects_malformed_texture_calls_as_unsupported(self):
+        shader_dir = str(REPO / "tools" / "shaders")
+        if shader_dir not in sys.path:
+            sys.path.insert(0, shader_dir)
+        import msl2gles3
+
+        with self.assertRaises(msl2gles3.Unsupported):
+            msl2gles3._rewrite_exprs("tex.sample(sampler)")
+
 
 if __name__ == "__main__":
     unittest.main()
