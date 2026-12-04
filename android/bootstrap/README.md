@@ -1,6 +1,6 @@
 # Android first-launch preparation
 
-The [iOS 1.4.2 parity plan](../../BUILDING.md#active-work-restore-141-behavior-in-142) carries forward this verified import and launch design. Comparable source does not establish installed bytecode or gameplay.
+The [iOS 1.4.2 parity plan](../../BUILDING.md) carries forward this verified import and launch design. Comparable source does not establish installed bytecode or gameplay.
 
 This optional Java library prepares **already converted, locally packaged game files** before starting Unity. It reads the exact `assets/gos-index.tsv` and `assets/gos-payload/` format produced by `tools/local_checkpoint/build.py`. It is a reusable successor to the earlier standalone-bootstrap toolkit; the existing owner-tested prototype remains unchanged.
 

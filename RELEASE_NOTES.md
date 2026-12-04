@@ -2,8 +2,8 @@
 
 ## v1.1.1 controller and large-APK refresh
 
-* **Controller input:** The bundled Unity activity forwards standard Android `SOURCE_GAMEPAD`/`SOURCE_JOYSTICK` key and generic-motion events to Unity. The refreshed build reaches `UnityPlayerActivity`, but the iOS 1.4.2 native `gsJoystick` action/remap table is still missing, so **Gamepad Info** can show blank labels. Controller compatibility is not claimed until that native provider hook is verified on a physical pad.
-* **Large APK delivery:** The Windows provider and Android builder retain the ZIP64 limit fix required for iOS 1.4.2 outputs above 2 GiB. The release ZIP contains the refreshed runtime and `GoSSetup.exe`; game data is still read only from the user's own iOS 1.4.2 `.ipa`.
+* **Controller input:** The bundled Unity activity forwards standard Android `SOURCE_GAMEPAD`/`SOURCE_JOYSTICK` key and generic-motion events to Unity. The refreshed iOS 1.4.2 runtime reaches `UnityPlayerActivity`, but its native `gsJoystick` action/remap table is still missing, so **Gamepad Info** can show blank labels. Controller compatibility is not claimed until that native provider hook is verified on a physical pad.
+* **Large APK delivery:** The Windows provider and Android builder retain the ZIP64 limit fix required for the large iOS 1.4.2 APK above 2 GiB. The release ZIP contains the refreshed runtime and `GoSSetup.exe`; game data is still read only from the user's own iOS 1.4.2 `.ipa`.
 * **Build identity:** Generated APK is `org.gosrecomp.android`, `1.4.2-recompv2`, versionCode `102`. The existing Slot 1 save was backed up and restored during device validation.
 
 The startup-video codec issue and Bluetooth headphone BGM routing remain device-specific follow-ups.
@@ -69,7 +69,7 @@ The startup-video codec issue and Bluetooth headphone BGM routing remain device-
 | `global-metadata.dat` SHA-256 | `d24ac3c50cdcef981d69519ef7f695be39763472495708efcbee5a6cf8df3250` |
 | Android Package ID | `org.gosrecomp.android` (ARM64 `arm64-v8a`, `minSdk 26`) |
 
-> **Note on `.ipa` variants:** The builder accepts both the unmodified original iOS 1.4.2 `.ipa` (`f331e11e...`) and the compatible offline-patched variant (`7405318f...`). The pinned iOS 1.4.2 metadata and asset identities are still required.
+> **Note on `.ipa` variants:** The builder accepts both the unmodified original iOS 1.4.2 `.ipa` (`f331e11e...`) and the compatible offline-patched variant (`7405318f...`). The pinned iOS 1.4.2 metadata and asset identities are still required. `ios-1.4.2` is an internal provider profile name only.
 
 ---
 

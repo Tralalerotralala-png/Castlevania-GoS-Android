@@ -16,7 +16,9 @@ executable, runtime, DLL dependency and build component must be in the provider'
 `files` checksum inventory. Do not point to an arbitrary user's PATH tools.
 
 The shape below is documentation, not an enabled provider. Placeholder hashes
-are intentionally invalid and this example cannot pass validation.
+are intentionally invalid and this example cannot pass validation. The
+`ios-1.4.2` value is an internal provider profile identifier; the
+user-facing donor is simply an owner-supplied iOS 1.4.2 `.ipa`.
 
 ```json
 {

@@ -1,13 +1,13 @@
-# BUILDING.md — GoS Android iOS 1.4.2 handoff
+# BUILDING.md — GoS Android 1.4.2 handoff
 
-This repository targets the owner-supplied iOS 1.4.2 / iOS 1.4.2 image and
+This repository targets the owner-supplied iOS 1.4.2 IPA and
 produces the Android ARM64 bridge, bootstrap importer, installer and clean-room
 diagnostic tools. It does not contain the original game payload, donor archive,
 translated game objects, signing keys or private Unity distribution.
 
 ## Current checkpoint — 2026-12-04
 
-- Supported donor: iOS 1.4.2 / iOS 1.4.2, Unity 2020.3.30f1, IL2CPP metadata
+- Supported donor: iOS 1.4.2, Unity 2020.3.30f1, IL2CPP metadata
   v27. `UnityFramework` SHA-256 is
   `f331e11ebefafb926135003a1b101b23bbd2ec278f586ffbe1a0be23301c1ffb` and
   `global-metadata.dat` SHA-256 is
@@ -32,12 +32,16 @@ failure boundary is the native `gsJoystick` input/remap layer that populates
 the button table and translates standard-pad controls into the game's action
 indices. It is not fixed by another Java dispatch wrapper.
 
-Do not claim controller compatibility until a physical pad shows non-empty
-labels, remapping persists after restart, and attack/jump/slide/skill all
-respond in a disposable save. The required next implementation is a
-iOS 1.4.2-specific native hook generated from the owner's private translation
-inputs; no donor binaries, generated game C++ or private offsets belong in this
-repository.
+The public tree now includes a iOS 1.4.2-only symbol validator and private hook
+emitter at `tools/local_checkpoint/ios142_controller.py`. It targets the iOS
+1.4.2 profile only and maps Unity Input System standard controls back to the
+game's trigger table. The generated C++ remains outside Git with the donor
+translation. The provider records the donor internally as
+`ios-1.4.2`; that is an internal profile identifier, not a filename or
+user-facing IPA version. No donor binaries, generated game C++ or private
+offsets belong in this repository. Do not claim controller compatibility until
+a physical pad shows non-empty labels, remapping persists after restart, and
+attack/jump/slide/skill all respond in a disposable save.
 
 ## Source-to-APK boundaries
 
@@ -76,7 +80,8 @@ response and save reload separately from host results.
 ## Windows builder flow
 
 1. Extract the matching `GoSRecomp-Android-*-Windows-x64.zip` into a new folder.
-2. Run `GoSSetup.exe` and drop a lawfully obtained iOS 1.4.2 iOS 1.4.2 IPA.
+2. Run `GoSSetup.exe` and drop a lawfully obtained iOS 1.4.2 IPA. The
+   provider's `ios-1.4.2` name is internal bookkeeping only.
 3. Select **Check game file**, choose an output folder and select
    **Prepare Android APK**.
 4. Select an explicitly authorized ADB device and choose **Install** only after
