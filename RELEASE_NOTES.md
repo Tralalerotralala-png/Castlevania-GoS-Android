@@ -65,6 +65,8 @@
 
 ## Known Issues
 
+**Later release advisory (Dec 4, 2026):** The [v1.1.1 Android builder download](../../releases/tag/v1.1.1) still contains the old 2 GiB cutoff. The tagged source has the classic-ZIP change, but the downloadable APK does not. For large builds use Windows, and see the [technical explanation and release checks](BUILDING.md#large-apk-packaging-android-builder).
+
 * **Startup Video Error Loop ([#3](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/3)):** Startup movies are now placed in both the direct APK asset namespace and the verified external payload namespace. Device-specific media codec failures may still require follow-up.
 * **Controller Mapping & Remapping ([#2](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/2)):** External/handheld gamepad mapping and in-game control remapping are incomplete on Android and tracked for a future update. *(DS-style dual-screen custom map/bestiary UI mods remain out of scope.)*
 * **Bluetooth Headphone BGM Routing:** Connecting Bluetooth headphones mid-session can pause background music while sound effects continue playing. Workaround: connect Bluetooth headphones before launching the game.

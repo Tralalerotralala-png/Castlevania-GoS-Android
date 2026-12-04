@@ -14,6 +14,19 @@ heads and open PRs. It is a compact source map and release-critical plan, not
 a promise of playable public builds. Update this section with new evidence;
 do not create another progress log for each run.
 
+### Large APK packaging (Android builder)
+
+[Issue #4](../../issues/4): `LargeZipFile: Central directory offset would require ZIP64 extensions` occurs while the builder finalizes the unsigned game APK, before signing or installation. CPython 3.12 switches to ZIP64 above a central-directory start offset of 2,147,483,647 bytes. This offset measures the bytes already written to the output archive, not the donor IPA size or the phone's free space. Keep `allowZip64=False`: the [Android APK signature verifier](https://android.googlesource.com/platform/frameworks/base/+/190d0468b09b74d8eaf254c9fc260943194ae748/core/java/android/util/apk/ApkSignatureSchemeV2Verifier.java) rejects ZIP64 APKs. [Commit `391ca8f`](../../commit/391ca8f) raises the writer cutoff while retaining classic ZIP. The resulting offsets still have to fit in classic ZIP after alignment and signing.
+
+**Verified Dec 4, 2026:** The Android APK published for [v1.1.1](../../releases/tag/v1.1.1) (SHA-256 `0bce419e0ebc69885e39be4803ffd58ce3c5987aff12a5a79763b6ae96a6b85f`) matches its checksum, but its embedded packager is byte-for-byte the v1.1.0 version. It disables ZIP64 and uses the bundled stock 2 GiB cutoff; the tagged source override is not in that download. Extra stored movie copies increase APK size, but whether those copies pushed the issue reporter's build over the cutoff is not established. Use the Windows builder for large-build testing. The project recorded a Windows development APK over 2 GiB aligned and signed with Android SDK Build Tools 35.0.0 and launched to the runtime on a POCO; that does not verify the title screen or the Android builder.
+
+**Release gate for the replacement Android builder:**
+
+1. Rebuild from a pinned source revision that contains the classic-ZIP change. Use a new release version and publish the builder checksum and source revision.
+2. Inspect the exact signed download before publishing. Verify the embedded writer uses the raised cutoff and still disables ZIP64. Test the final unsigned offset, alignment and v2/v3 signature verification; do not infer success from the release label, a source diff, or a checksum alone.
+3. On a disposable ARM64 Android target, use the normal picker and the same verified iOS 1.4.2 donor to build, sign and install a game APK over 2 GiB. Record the builder and game APK digests, output size and unsigned central-directory offset. If the translator changed, test both a warm builder upgrade and a clean build so the old conversion cache cannot mask the change.
+4. Test startup through the title screen separately ([issue #3](../../issues/3)). Preserve the working installation and saves. A successful package or launch to the runtime alone does not prove video playback or gameplay.
+
 ### Active work: restore 1.4.1 behavior in 1.4.2
 
 - **Primary Android donor:** lawfully obtained **iOS 1.4.2 / iOS 1.4.2** (`ios-1.4.2`, ARM64 Mach-O `UnityFramework` SHA-256 `f331e11ebefafb926135003a1b101b23bbd2ec278f586ffbe1a0be23301c1ffb`, IL2CPP `global-metadata.dat` v27 SHA-256 `d24ac3c50cdcef981d69519ef7f695be39763472495708efcbee5a6cf8df3250`, Unity 2020.3.30f1). The working 1.4.1 installation (`org.gosrecomp.renderertrial`) is a protected reference, not a target to rebuild or modify. `GoSSetup` defaults to iOS 1.4.2 while retaining Build 93 as a secondary profile.
