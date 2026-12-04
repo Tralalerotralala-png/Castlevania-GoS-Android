@@ -17,15 +17,15 @@ The startup-video codec issue and Bluetooth headphone BGM routing remain device-
 
 ## How to use this release
 
-### Windows PC (`GoSRecomp-Android-1.1.0-Windows-x64-refresh.zip`)
-1. Download **`GoSRecomp-Android-1.1.0-Windows-x64-refresh.zip`** below and extract the entire archive into a new, empty folder on your Windows 10/11 PC (keep `GoSSetup.exe` and `providers/` together).
+### Windows PC (`GoSRecomp-Android-1.1.1-Windows-x64-controller.zip`)
+1. Download **`GoSRecomp-Android-1.1.1-Windows-x64-controller.zip`** below and extract the entire archive into a new, empty folder on your Windows 10/11 PC (keep `GoSSetup.exe` and `providers/` together).
 2. Open **`GoSSetup.exe`** (wait a few seconds for startup).
 3. Drag and drop your own unmodified **iOS 1.4.2** `.ipa` onto the window and click **Check game file** to verify it locally on your PC.
-4. Click **Prepare Android APK** and wait a few minutes while it converts your game files and builds/signs **`GoSRecomp.apk`**. iOS 1.4.2 releases use the stable identity `1.4.2-recompv1`; future updates increment only the final release digit (`v2`, `v3`, and so on).
+4. Click **Prepare Android APK** and wait a few minutes while it converts your game files and builds/signs **`GoSRecomp.apk`**. This refresh emits `1.4.2-recompv2`; future updates increment only the final release digit (`v3`, `v4`, and so on).
 5. Transfer **`GoSRecomp.apk`** to your Android 8.0+ ARM64 phone or use **Refresh** → **Install** in `GoSSetup.exe` over USB.
 
-### Directly on Android — No PC Needed (`GoSBuilder-Android-1.1.0-arm64.apk`)
-1. Download and install **`GoSBuilder-Android-1.1.0-arm64.apk`** on your Android 8.0+ ARM64 phone (~5 GB free space recommended during conversion).
+### Directly on Android — No PC Needed (`GoSBuilder-Android-1.1.1-arm64.apk`)
+1. Download and install **`GoSBuilder-Android-1.1.1-arm64.apk`** on your Android 8.0+ ARM64 phone (~5 GB free space recommended during conversion).
 2. Open **GoSRecomp Builder**, select your unmodified **iOS 1.4.2** `.ipa`, tap **Build GoSRecomp.apk**, and tap **Install GoSRecomp.apk** when finished.
 
 ---

@@ -73,7 +73,7 @@ The story, hub, quests, in-game store, summons, roster, upgrades, and particle e
 
 - [BUILDING.md](BUILDING.md) â€” Android SDK/NDK diagnostic builds, host unit tests, and contributor rules.
 - [installer/README.md](installer/README.md) â€” Technical details on how `GoSSetup.exe` is built and audited.
-- [RELEASE_NOTES.md](RELEASE_NOTES.md) â€” `v1.1.0` changelog and supported iOS 1.4.2 file details.
+- [RELEASE_NOTES.md](RELEASE_NOTES.md) â€” current release changelog and supported iOS 1.4.2 file details.
 
 ## Reporting bugs
 
