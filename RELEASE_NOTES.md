@@ -69,7 +69,7 @@ The startup-video codec issue and Bluetooth headphone BGM routing remain device-
 | `global-metadata.dat` SHA-256 | `d24ac3c50cdcef981d69519ef7f695be39763472495708efcbee5a6cf8df3250` |
 | Android Package ID | `org.gosrecomp.android` (ARM64 `arm64-v8a`, `minSdk 26`) |
 
-> **Note on `.ipa` variants:** The builder accepts both the unmodified original iOS 1.4.2 `.ipa` (`f331e11e...`) and the compatible offline-patched variant (`7405318f...`). The pinned iOS 1.4.2 metadata and asset identities are still required. `ios-1.4.2` is an internal provider profile name only.
+> **Note on `.ipa` variants:** The builder accepts both the unmodified original iOS 1.4.2 `.ipa` (`f331e11e...`) and the compatible offline-patched variant (`7405318f...`). The pinned iOS 1.4.2 metadata and asset identities are still required; no other donor identities are accepted.
 
 ---
 

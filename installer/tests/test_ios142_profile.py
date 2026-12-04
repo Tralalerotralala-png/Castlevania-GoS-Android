@@ -1,4 +1,4 @@
-# Unit tests for the single supported iOS 1.4.2 / iOS 1.4.2 GoSSetup profile.
+# Unit tests for the single supported iOS 1.4.2 GoSSetup profile.
 from __future__ import annotations
 
 import hashlib
@@ -10,7 +10,7 @@ from pathlib import Path
 from gos_setup import donor, provider
 
 
-class ios142ProfileTests(unittest.TestCase):
+class IOS142ProfileTests(unittest.TestCase):
     def test_ios142_policy_is_the_only_supported_profile(self) -> None:
         policy = donor.policy_for_profile("ios-1.4.2")
         self.assertEqual(policy.profile_id, "ios-1.4.2")

@@ -18,7 +18,7 @@ build artifact on CI runs. No fixture, diagnostic APK, or prebuilt owner APK is
 treated as original-image recompilation. Successful static checks never set gameplay
 verification true.
 
-Generated iOS 1.4.2 APKs use `1.4.2-recompv1` for the first release, then increment only the final digit for compatible updates (`v2`, `v3`, and so on). The generated artifact filename remains `GoSRecomp.apk` for replacement and USB-install flows. `ios-1.4.2` is an internal provider profile id only.
+Generated iOS 1.4.2 APKs use `1.4.2-recompv1` for the first release, then increment only the final digit for compatible updates (`v2`, `v3`, and so on). The generated artifact filename remains `GoSRecomp.apk` for replacement and USB-install flows. Only the pinned iOS 1.4.2 donor identities are accepted.
 
 ## Implemented pieces
 

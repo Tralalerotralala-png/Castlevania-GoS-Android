@@ -1,6 +1,6 @@
 # GoSRecomp Android Setup
 
-Generated iOS 1.4.2 game APKs use the stable `1.4.2-recompv1` identity, advancing only the final digit for later compatible updates. The output file remains `GoSRecomp.apk` for replacement and USB-install flows. The provider's `ios-1.4.2` value is internal bookkeeping, not a user-facing donor name.
+Generated iOS 1.4.2 game APKs use the stable `1.4.2-recompv1` identity, advancing only the final digit for later compatible updates. The output file remains `GoSRecomp.apk` for replacement and USB-install flows. Only the pinned iOS 1.4.2 donor identities are accepted.
 
 Provides the retro gothic pixel-art desktop interface, original iOS 1.4.2 IPA inspection, local build-provider orchestration, APK alignment/signing/auditing, and explicit USB device installation controls. The **`v1.0.0` GitHub Release** (`GoSRecomp-Android-1.0.0-Windows-x64.zip`) bundles `GoSSetup.exe` alongside `providers/default.json` and `providers/gos_builder.exe` so users can convert their own unmodified iOS 1.4.2 `.ipa` into a playable APK out of the box, while GitHub Actions CI builds the source-only `GoSSetup.exe` preview artifact (`GoSSetup-Windows-x64-preview.zip`) for repository checks.
 
@@ -13,7 +13,7 @@ Extract `GoSSetup-Windows-x64-preview.zip`, then open **GoSSetup.exe**. It is on
 The ZIP has only four files: `GoSSetup.exe`, a short `README.txt`, complete `THIRD_PARTY_NOTICES.txt`, and `BUILD_INFO.json` with source/dependency provenance and file hashes. Keep the notices with redistributed copies. A separate `.sha256` file verifies the complete download.
 
 1. Drop your lawfully obtained compatible original iOS 1.4.2 `.ipa` into the altar drop zone, or choose **Browse…**.
-2. Select **Check game file**. The supported input is an **iOS 1.4.2 IPA**. Matching a filename or version number alone is insufficient; the donor binary and metadata identities are checked against the internal `ios-1.4.2` profile.
+2. Select **Check game file**. The supported input is an **iOS 1.4.2 IPA**. Matching a filename or version number alone is insufficient; the donor binary and metadata identities are checked against the accepted SHA-256 pins.
 3. With a complete trusted Android build provider available, choose the output folder and select **Prepare Android APK**. This preview clearly reports when the provider is missing.
 4. After a successful build, transfer the resulting APK to your phone or select a connected, authorized Android device and choose **Install**. USB installation requires locally available Android platform tools and signing verification tools configured by the maintainer.
 

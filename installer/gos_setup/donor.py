@@ -30,6 +30,8 @@ class DonorError(ValueError):
 class DonorPolicy:
     profile_id: str = "ios-1.4.2"
     version: str = "1.4.2"
+    # CFBundleVersion is the donor's numeric application version; the public
+    # naming and profile identity remain the iOS 1.4.2 version string.
     build: str = "101"
     framework_sha256: str = "f331e11ebefafb926135003a1b101b23bbd2ec278f586ffbe1a0be23301c1ffb"
     framework_sha256_aliases: tuple[str, ...] = ()

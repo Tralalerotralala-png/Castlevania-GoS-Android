@@ -32,7 +32,7 @@ failure boundary is the native `gsJoystick` input/remap layer that populates
 the button table and translates standard-pad controls into the game's action
 indices. It is not fixed by another Java dispatch wrapper.
 
-The public tree now includes a iOS 1.4.2-only symbol validator and private hook
+The public tree now includes an iOS 1.4.2-only symbol validator and private hook
 emitter at `tools/local_checkpoint/ios142_controller.py`. It targets the iOS
 1.4.2 profile only and maps Unity Input System standard controls back to the
 game's trigger table. The generated C++ remains outside Git with the donor

@@ -26,7 +26,7 @@ This project brings the complete, self-contained **iOS 1.4.2** edition natively 
 
 ### Generated APK release identity
 
-The generated game APK uses the iOS 1.4.2 identity `1.4.2-recompv2` in the current release. Each subsequent compatible update increments only the final release digit, such as `1.4.2-recompv3`. The output filename remains `GoSRecomp.apk` so GoSSetup and the Android builder can replace it safely. `ios-1.4.2` is only the provider's internal profile name; users supply an iOS 1.4.2 `.ipa`.
+The generated game APK uses the iOS 1.4.2 identity `1.4.2-recompv2` in the current release. Each subsequent compatible update increments only the final release digit, such as `1.4.2-recompv3`. The output filename remains `GoSRecomp.apk` so GoSSetup and the Android builder can replace it safely. Users supply an iOS 1.4.2 `.ipa`; the provider accepts only the pinned donor identities.
 
 ### What you need before starting
 - A **Windows 10 or 11 (64-bit) PC**.
@@ -63,7 +63,7 @@ The generated game APK uses the iOS 1.4.2 identity `1.4.2-recompv2` in the curre
 
 The story, hub, quests, in-game store, summons, roster, upgrades, and particle effects run on ARM64 Android hardware. Known items still being tracked:
 
-- **Supported `.ipa` variants:** The builder accepts the unmodified original **iOS 1.4.2** `.ipa` (`f331e11e...`) and the compatible offline-patched variant (`7405318f...`). Both must contain the pinned iOS 1.4.2 metadata and assets. The provider's internal profile id is `ios-1.4.2`.
+- **Supported `.ipa` variants:** The builder accepts the unmodified original **iOS 1.4.2** `.ipa` (`f331e11e...`) and the compatible offline-patched variant (`7405318f...`). Both must contain the pinned iOS 1.4.2 metadata and assets. No other donor identities are accepted.
 - **Controller mapping & remapping ([#2](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/2)):** `v1.1.1` adds the Android Unity activity bridge for standard gamepad/joystick key and motion events. The current iOS 1.4.2 runtime still shows blank labels in **Gamepad Info** because its native `gsJoystick` action/remap table is not wired yet; controller support remains blocked pending the private native-provider fix and physical verification. *(Dual-screen DS-style custom map/bestiary features are out of scope.)*
 - **Startup video playback:** Startup movies are now emitted into both the direct APK asset namespace and the verified external payload namespace. Devices that still report the video dialog should include the device model and Android media codec details in an issue.
 - **Bluetooth audio routing:** connecting Bluetooth headphones mid-session can mute background music while sound effects continue playing. Workaround: connect Bluetooth headphones before launching the game.

@@ -1,4 +1,4 @@
-# Upgrade ALL remaining ldxr/ldaxr/stxr/stlxr/clrex sites in iOS 1.4.2 SPFX C++ units
+# Upgrade ALL remaining ldxr/ldaxr/stxr/stlxr/clrex sites in the iOS 1.4.2 SPFX C++ units
 # to real hardware CAS via spfx_exclusive_monitor.h.
 from __future__ import annotations
 

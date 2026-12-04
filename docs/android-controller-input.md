@@ -22,7 +22,7 @@ profiles.
 
 ### Native mapping fix
 
-The clean-room provider now has a iOS 1.4.2-only validator at
+The clean-room provider now has an iOS 1.4.2-only validator at
 `tools/local_checkpoint/ios142_controller.py`. It checks the six current
 `gsJoystick`/remap symbols from the owner-supplied iOS 1.4.2 `script.json` and
 emits a private native hook that reads Unity Input System `Gamepad` controls

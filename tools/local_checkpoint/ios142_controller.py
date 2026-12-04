@@ -11,10 +11,10 @@ import argparse
 import json
 from pathlib import Path
 
-PROFILE_ID = "ios-1.4.2"  # internal provider id; the donor is iOS 1.4.2
+PROFILE_ID = "ios-1.4.2"  # pinned provider id
 
 # iOS 1.4.2 addresses are validated against the donor's script.json instead of
-# trusting a filename, branch name, or a stale retired donor translation.
+# trusting a filename, branch name, or a stale translation.
 METHODS = {
     "gsJoystick$$IsTrigger": 0x2261858,
     "gsJoystick$$NewInputDevices": 0x226147C,
