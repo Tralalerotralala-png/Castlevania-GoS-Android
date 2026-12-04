@@ -14,6 +14,14 @@ heads and open PRs. It is a compact source map and release-critical plan, not
 a promise of playable public builds. Update this section with new evidence;
 do not create another progress log for each run.
 
+### 1.1.0 development checkpoint, 2026-12-04
+
+The Windows builder source at `391ca8f` produced a classic ZIP APK larger than 2 GiB from the iOS 1.4.2 iOS 1.4.2 donor. The package audit counted 7,599 indexed files and ten ARM64 libraries. All 13 movie entries matched their second copies by name, size and CRC.
+
+The v1.0.1 Windows bundle's zipalign could not open this APK. Android SDK Build Tools 35.0.0 aligned and signed it successfully. Update the Windows tool bundle and repeat through GoSSetup before promoting the development build.
+
+The signed `org.gosrecomp.android` APK (versionCode 110, versionName `1.1.0-dev`, SHA-256 `c45aa96b21949810ac3ae69eda00bcb2e6fb236e08846ed093be9fbf4f6229ed`) installed over USB on POCO and reached UnityPlayerActivity after first-launch extraction. The Android on-device builder and the startup-video error on affected hardware still need end-to-end testing.
+
 ### Active work: restore 1.4.1 behavior in 1.4.2
 
 - **Primary Android donor:** lawfully obtained **iOS 1.4.2 / iOS 1.4.2** (`ios-1.4.2`, ARM64 Mach-O `UnityFramework` SHA-256 `f331e11ebefafb926135003a1b101b23bbd2ec278f586ffbe1a0be23301c1ffb`, IL2CPP `global-metadata.dat` v27 SHA-256 `d24ac3c50cdcef981d69519ef7f695be39763472495708efcbee5a6cf8df3250`, Unity 2020.3.30f1). The working 1.4.1 installation (`org.gosrecomp.renderertrial`) is a protected reference, not a target to rebuild or modify. `GoSSetup` defaults to iOS 1.4.2 while retaining Build 93 as a secondary profile.
