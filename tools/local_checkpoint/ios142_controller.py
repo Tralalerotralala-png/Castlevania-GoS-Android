@@ -43,15 +43,11 @@ void f_226085c_orig(Ctx&);
 
 namespace {
 constexpr size_t kAxisL = 0x54;       // Vector2 m_axis_l
-constexpr size_t kConfig = 0x68;      // TRIGGER[] m_config
 constexpr size_t kFlags = 0x84;       // int m_flags
-constexpr size_t kAxisNames = 0x98;   // string[] m_axis_names
 constexpr size_t kDevice = 0xd0;      // Gamepad m_currentDevice
 constexpr int kAssigns = 26;
 enum : int { LSTICK_U = 0, LSTICK_R, LSTICK_D, LSTICK_L,
              DPAD_U = 20, DPAD_R, DPAD_D, DPAD_L };
-enum : int32_t { NEW_RIGHT_TRIGGER = 77, NEW_LEFT_TRIGGER, NEW_DPAD_UP,
-                 NEW_DPAD_DOWN, NEW_DPAD_RIGHT, NEW_DPAD_LEFT };
 template <typename T> T& Field(void* obj, size_t off) {
     return *reinterpret_cast<T*>(static_cast<uint8_t*>(obj) + off);
 }
