@@ -27,7 +27,7 @@ translated game objects, signing keys or private Unity distribution.
 
 [Issue #4](../../issues/4): `LargeZipFile: Central directory offset would require ZIP64 extensions` occurs while the builder finalizes the unsigned game APK, before signing or installation. CPython 3.12 switches to ZIP64 above 2,147,483,647 bytes. Keep `allowZip64=False`: Android APK signature verification rejects ZIP64 APKs. The classic-ZIP writer cutoff is raised in the current source while retaining classic ZIP records; final offsets still have to fit after alignment and signing.
 
-**Replacement-builder gate:** rebuild from this source revision, inspect the exact signed download, verify the raised cutoff and ZIP64-disabled writer, then test alignment and v2/v3 signature verification. On a disposable ARM64 target, use the normal picker and an accepted iOS 1.4.2 donor to build and install an APK over 2 GiB. Record builder/game APK digests and the unsigned central-directory offset. Test startup through the title screen separately from package or runtime launch.
+**Replacement-builder gate:** verified 2026-12-04. Workflow `47361770334` rebuilt the source base, the private runtime pack was injected, and the signed replacement `GoSBuilder-Android-1.1.1-arm64.apk` was checked at SHA-256 `1801527d137e1d2965f924d20696e11219f6d826ab54ad10e75f02141af1afae`. It is classic-ZIP aligned, contains no ZIP64 records, includes the runtime payload, and passes APK v2/v3 verification. Physical large-build and title-screen validation remain separate follow-ups.
 
 ## Active issue: external controller labels and remapping
 
