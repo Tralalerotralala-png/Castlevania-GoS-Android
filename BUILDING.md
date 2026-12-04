@@ -23,6 +23,12 @@ translated game objects, signing keys or private Unity distribution.
 - Current authorized POCO verification reached Unity and preserved Slot 1. The
   APK and save were intentionally left untouched during this source cleanup.
 
+## Large APK packaging (Android builder)
+
+[Issue #4](../../issues/4): `LargeZipFile: Central directory offset would require ZIP64 extensions` occurs while the builder finalizes the unsigned game APK, before signing or installation. CPython 3.12 switches to ZIP64 above 2,147,483,647 bytes. Keep `allowZip64=False`: Android APK signature verification rejects ZIP64 APKs. The classic-ZIP writer cutoff is raised in the current source while retaining classic ZIP records; final offsets still have to fit after alignment and signing.
+
+**Replacement-builder gate:** rebuild from this source revision, inspect the exact signed download, verify the raised cutoff and ZIP64-disabled writer, then test alignment and v2/v3 signature verification. On a disposable ARM64 target, use the normal picker and an accepted iOS 1.4.2 donor to build and install an APK over 2 GiB. Record builder/game APK digests and the unsigned central-directory offset. Test startup through the title screen separately from package or runtime launch.
+
 ## Active issue: external controller labels and remapping
 
 The Android activity bridge forwards `SOURCE_GAMEPAD` and `SOURCE_JOYSTICK`

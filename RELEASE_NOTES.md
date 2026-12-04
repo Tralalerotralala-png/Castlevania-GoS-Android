@@ -3,7 +3,7 @@
 ## v1.1.1 controller and large-APK refresh
 
 * **Controller input:** The bundled Unity activity forwards standard Android `SOURCE_GAMEPAD`/`SOURCE_JOYSTICK` key and generic-motion events to Unity. The refreshed iOS 1.4.2 runtime reaches `UnityPlayerActivity`, but its native `gsJoystick` action/remap table is still missing, so **Gamepad Info** can show blank labels. Controller compatibility is not claimed until that native provider hook is verified on a physical pad.
-* **Large APK delivery:** The Windows provider and Android builder retain the ZIP64 limit fix required for the large iOS 1.4.2 APK above 2 GiB. The release ZIP contains the refreshed runtime and `GoSSetup.exe`; game data is still read only from the user's own iOS 1.4.2 `.ipa`.
+* **Large APK delivery:** The current source retains the classic-ZIP cutoff fix required for large iOS 1.4.2 APKs above 2 GiB. A rebuilt Android download must be inspected for the raised cutoff before it is advertised as fixed; use the Windows provider for large-build work until then.
 * **Build identity:** Generated APK is `org.gosrecomp.android`, `1.4.2-recompv2`, versionCode `102`. The existing Slot 1 save was backed up and restored during device validation.
 
 The startup-video codec issue and Bluetooth headphone BGM routing remain device-specific follow-ups.

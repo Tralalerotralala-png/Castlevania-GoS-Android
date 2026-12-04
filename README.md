@@ -54,6 +54,9 @@ The generated game APK uses the iOS 1.4.2 identity `1.4.2-recompv2` in the curre
    - In `GoSSetup.exe`, click **Refresh**, pick your phone from the dropdown, and click **Install**. Your existing saves and app data are never wiped.
 
 ### Option B: Build Directly on Your Android Phone (No PC Needed)
+
+> **Building on Android and seeing `LargeZipFile`?** The phone builder must use the classic-ZIP cutoff in the current source. If a downloaded builder reports the old 2 GiB cutoff, use the Windows builder until a rebuilt Android download is verified. See [issue #4](../../issues/4) and the [release checklist](BUILDING.md#large-apk-packaging-android-builder).
+
 1. Download **`GoSBuilder-Android-1.1.1-arm64.apk`** from the [**Releases**](../../releases) page directly on your phone (Android 8.0+ ARM64, ~5 GB free space recommended during conversion) and install it.
 2. Open **GoSRecomp Builder**, tap **1. Select iOS 1.4.2 .ipa**, and pick your unmodified **iOS 1.4.2** `.ipa` file.
 3. Tap **2. Build GoSRecomp.apk** and wait a few minutes while it converts your game assets/shaders locally and signs the APK with your phone's local key.
