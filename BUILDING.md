@@ -22,6 +22,8 @@ The v1.0.1 Windows bundle's zipalign could not open this APK. Android SDK Build 
 
 The signed `org.gosrecomp.android` APK (versionCode 110, versionName `1.1.0-dev`, SHA-256 `c45aa96b21949810ac3ae69eda00bcb2e6fb236e08846ed093be9fbf4f6229ed`) installed over USB on POCO and reached UnityPlayerActivity after first-launch extraction. The Android on-device builder and the startup-video error on affected hardware still need end-to-end testing.
 
+Future generated iOS 1.4.2 APKs use version names `1.4.2-recompv1`, then `1.4.2-recompv2`, `1.4.2-recompv3`, and so on. Only the final release digit changes between compatible updates. The generated file remains `GoSRecomp.apk` for installer replacement compatibility.
+
 ### Active work: restore 1.4.1 behavior in 1.4.2
 
 - **Primary Android donor:** lawfully obtained **iOS 1.4.2 / iOS 1.4.2** (`ios-1.4.2`, ARM64 Mach-O `UnityFramework` SHA-256 `f331e11ebefafb926135003a1b101b23bbd2ec278f586ffbe1a0be23301c1ffb`, IL2CPP `global-metadata.dat` v27 SHA-256 `d24ac3c50cdcef981d69519ef7f695be39763472495708efcbee5a6cf8df3250`, Unity 2020.3.30f1). The working 1.4.1 installation (`org.gosrecomp.renderertrial`) is a protected reference, not a target to rebuild or modify. `GoSSetup` defaults to iOS 1.4.2 while retaining Build 93 as a secondary profile.

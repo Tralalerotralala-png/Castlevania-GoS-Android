@@ -1,5 +1,7 @@
 # GoSRecomp Android Setup
 
+Generated iOS 1.4.2 game APKs use the stable `1.4.2-recompv1` identity, advancing only the final digit for later compatible updates. The output file remains `GoSRecomp.apk` for replacement and USB-install flows.
+
 Provides the retro gothic pixel-art desktop interface, original iOS 1.4.2 IPA inspection, local build-provider orchestration, APK alignment/signing/auditing, and explicit USB device installation controls. The **`v1.0.0` GitHub Release** (`GoSRecomp-Android-1.0.0-Windows-x64.zip`) bundles `GoSSetup.exe` alongside `providers/default.json` and `providers/gos_builder.exe` so users can convert their own unmodified iOS 1.4.2 `.ipa` into a playable APK out of the box, while GitHub Actions CI builds the source-only `GoSSetup.exe` preview artifact (`GoSSetup-Windows-x64-preview.zip`) for repository checks.
 
 No game assets, original iOS executables, save files, or signing keys are included in any package.

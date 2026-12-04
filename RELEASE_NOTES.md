@@ -27,7 +27,7 @@
 * **Fixed On-Device Builder (`GoSBuilder-Android-1.0.1-arm64.apk`):**
   * Fixed the `FileNotFoundError` (`AssetFinder/app/gos_android_ondevice.py`) by loading the Chaquopy-bundled Python module directly rather than reading an unpacked AssetFinder path.
   * Fixed APK v2/v3 on-device signing (`LocalApkSigner`) with RFC 5280 `GeneralizedTime` validity dates, deterministic signature verification, and 4-byte ZIP alignment for `ZIP_STORED` entries.
-* **Restored Original App Icon:** Decodes Apple `CgBI` PNGs from your `.ipa` so the generated `GoSRecomp.apk` (`1.0.1` / `versionCode 101`) keeps the original game icon on both the Windows and Android builders.
+* **Restored Original App Icon:** Decodes Apple `CgBI` PNGs from your `.ipa` so the generated `GoSRecomp.apk` (`1.4.2-recompv1` / `versionCode 101`) keeps the original game icon on both the Windows and Android builders.
 * **Updated Third-Party & Runtime Attribution:** Updated [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and release manifests for `v1.0.1`.
 
 ---

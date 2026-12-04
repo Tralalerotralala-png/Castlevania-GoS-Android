@@ -24,6 +24,10 @@ This project brings the complete, self-contained **iOS 1.4.2** edition natively 
 
 ## How to set it up (Step-by-Step)
 
+### Generated APK release identity
+
+The generated game APK uses the iOS 1.4.2 iOS 1.4.2 identity `1.4.2-recompv1`. Each subsequent compatible update increments only the final release digit, such as `1.4.2-recompv2` and `1.4.2-recompv3`. The output filename remains `GoSRecomp.apk` so GoSSetup and the Android builder can replace it safely.
+
 ### What you need before starting
 - A **Windows 10 or 11 (64-bit) PC**.
 - Your own unmodified **iOS 1.4.2** `.ipa` file for *Castlevania: Grimoire of Souls*.
