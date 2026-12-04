@@ -18,6 +18,10 @@ import types
 import unicodedata
 import uuid
 import zipfile
+
+# APK signing needs classic ZIP records. Their sizes and offsets are unsigned
+# 32-bit fields; CPython's conservative default switches at 2 GiB.
+zipfile.ZIP64_LIMIT = (1 << 32) - 2
 import zlib
 
 for _opt in (
