@@ -14,9 +14,9 @@ labels: bug
 - **Release / Commit / Build ID:** (e.g. `v1.0.0`)
 
 ### Reproduction steps
-1. 
-2. 
-3. 
+1.
+2.
+3.
 
 ### Expected vs. observed behavior
 
