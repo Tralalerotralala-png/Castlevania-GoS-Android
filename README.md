@@ -56,6 +56,8 @@ The generated game APK uses the iOS 1.4.2 identity `1.4.2-recompv2` in the curre
 ### Option B: Build Directly on Your Android Phone (No PC Needed)
 
 > **Android builder refresh:** v1.1.1's replacement phone builder is now rebuilt and verified with the classic-ZIP cutoff. SHA-256: `1801527d137e1d2965f924d20696e11219f6d826ab54ad10e75f02141af1afae`. If a stale copy reports `LargeZipFile`, download the current release asset again. See [issue #4](../../issues/4) and the [release checklist](BUILDING.md#large-apk-packaging-android-builder).
+>
+> **Updating an installed builder?** Do not uninstall the builder or clear its app data. It stores the local signing key used for game APKs it creates. Losing that key can prevent a new APK from updating your existing game. If Android refuses the builder update, stop and keep both apps installed and their data intact.
 
 1. Download **`GoSBuilder-Android-1.1.1-arm64.apk`** from the [**Releases**](../../releases) page directly on your phone (Android 8.0+ ARM64, ~5 GB free space recommended during conversion) and install it.
 2. Open **GoSRecomp Builder**, tap **1. Select iOS 1.4.2 .ipa**, and pick your unmodified **iOS 1.4.2** `.ipa` file.
