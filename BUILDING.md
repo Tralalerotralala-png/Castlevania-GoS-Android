@@ -74,7 +74,8 @@ binaries, generated game C++, or private offsets belong in this repository.
 Physical Android hardware verification (`1.4.2-recompv13`) confirmed **Gamepad
 Info** button labels, live gameplay controls, and button remapping using a
 **Nintendo Switch Pro Controller**; broader third-party controller coverage
-remains ongoing.
+remains ongoing. The new legacy-InputManager Submit alias still needs a fresh
+APK install and focused-menu acceptance check on hardware.
 
 ## Source-to-APK boundaries
 
