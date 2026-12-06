@@ -1,8 +1,35 @@
 import json
 from pathlib import Path
 import unittest
+from unittest.mock import Mock
 
-from gos_setup.gui_state import ViewState
+from gos_setup.gui import SetupWindow
+from gos_setup.gui_state import INSTALLER_VERSION, ViewState
+
+
+class BuilderBadgeTests(unittest.TestCase):
+    def test_reports_provider_availability_not_archive_provenance(self):
+        for capabilities, status in (
+            ({"build_available": False, "reason": "No default provider"}, "unavailable"),
+            ({"build_available": False, "reason": "Invalid default provider"}, "unavailable"),
+            ({"build_available": True}, "detected"),
+        ):
+            with self.subTest(capabilities=capabilities):
+                window = SetupWindow.__new__(SetupWindow)
+                window.state = ViewState()
+                window.controller = Mock()
+                window.controller.capabilities.return_value = capabilities
+                window.builder_version_label = Mock()
+                window.provider_text = Mock()
+                window._sync = Mock()
+
+                window.refresh_capabilities()
+                window.builder_version_label.configure.assert_called_once_with(
+                    text=f"Windows Builder v{INSTALLER_VERSION} · Bundled provider {status}"
+                )
+                window.state.select_provider(Path("custom.json"))
+                window.refresh_capabilities()
+                window.builder_version_label.configure.assert_called_once()
 
 
 class ViewStateTests(unittest.TestCase):

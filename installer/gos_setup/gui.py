@@ -629,8 +629,8 @@ class SetupWindow:
             capabilities = {}
         if self.state.provider is None:
             provider_label = (
-                "Bundled provider ready" if capabilities.get("build_available") is True
-                else "Preview / no bundled provider"
+                "Bundled provider detected" if capabilities.get("build_available") is True
+                else "Bundled provider unavailable"
             )
             self.builder_version_label.configure(text=f"Windows Builder v{INSTALLER_VERSION} · {provider_label}")
         self.state.install_available = capabilities.get("install_available") is True
@@ -850,7 +850,10 @@ def self_test(report_path: Path | None = None) -> int:
         window.root.withdraw()
         window.root.update_idletasks()
         visible_version = str(window.builder_version_label.cget("text"))
-        assert visible_version.startswith(f"Windows Builder v{INSTALLER_VERSION} · ")
+        assert visible_version in {
+            f"Windows Builder v{INSTALLER_VERSION} · Bundled provider detected",
+            f"Windows Builder v{INSTALLER_VERSION} · Bundled provider unavailable",
+        }
         assert f"Builder v{INSTALLER_VERSION}" in window.root.title()
         report["visible_builder_label"] = visible_version
         report["tcl"] = str(window.root.tk.call("info", "patchlevel"))

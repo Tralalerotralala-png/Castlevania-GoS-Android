@@ -98,8 +98,9 @@ response and save reload separately from host results.
 
 Both user-facing builders show their own version above the scrollable content,
 separate from the iOS donor and generated game APK versions. The Windows label
-also shows whether the bundled provider is ready; manually selecting a provider
-does not relabel a preview. The Windows runtime self-test checks the visible
+also shows whether a bundled provider was detected. An unavailable provider does
+not identify the archive as a preview, and selecting a custom provider does not
+change the bundled-provider label. The Windows runtime self-test checks the visible
 label and title.
 
 For a release build, set the Windows `installer/gos_setup/__init__.py` version
