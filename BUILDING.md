@@ -17,9 +17,8 @@ translated game objects, signing keys or private Unity distribution.
 - Generated APK identity is `org.gosrecomp.android`, version name
   `1.4.2-recompv1` and later compatible updates increment only the final digit.
   The generated filename remains `GoSRecomp.apk`.
-- Public release v1.1.2 contains the Windows builder and Android builder refresh.
-  The builder checks the owner image, prepares a self-contained APK, signs it
-  locally and offers explicit USB installation.
+- Public release `v1.1.3` (`GoSRecomp-Android-1.1.3-Windows-x64.zip` + `GoSBuilder-Android-1.1.3-arm64.apk`) fixes the `providers/default.json` `profile_id` (`"ios-1.4.2"`, all 137 components verified via clean-folder extraction + `SetupController.capabilities()`), mirrors D-pad input onto `m_flags_default` (`kFlagsDefault`), and strips non-dynamic symbol/string tables (`--strip-unneeded`) from `libil2cpp.so` (`543.6 MB` -> `450.1 MB`).
+- The builder checks the owner image, prepares a self-contained APK, signs it locally, and offers explicit standard `adb install -r` USB installation.
 - Current authorized POCO verification reached Unity and preserved Slot 1. The
   APK and save were intentionally left untouched during this source cleanup.
 - The `feat/v1.1.2-fixes-and-hardening` branch removes deleted legacy CI test
@@ -49,7 +48,7 @@ translated game objects, signing keys or private Unity distribution.
 
 **Replacement-builder gate:** verified 2026-12-04. Workflow `47361770334` rebuilt the source base, the private runtime pack was injected, and the signed replacement `GoSBuilder-Android-1.1.2-arm64.apk` was checked at SHA-256 `1801527d137e1d2965f924d20696e11219f6d826ab54ad10e75f02141af1afae`. It is classic-ZIP aligned, contains no ZIP64 records, includes the runtime payload, and passes APK v2/v3 verification. The Android builder window now displays its `1.1.2` builder version for screenshot identification. Physical large-build and title-screen validation remain separate follow-ups.
 
-## Controller labels and remapping (`v1.1.2`)
+## Controller labels and remapping (`v1.1.2` / `v1.1.3`)
 
 The Android activity bridge forwards `SOURCE_GAMEPAD` and `SOURCE_JOYSTICK`
 key/generic-motion events to Unity, and the native iOS 1.4.2 provider runtime
