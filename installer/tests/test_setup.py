@@ -291,16 +291,9 @@ class SetupTests(unittest.TestCase):
         installed = self.controller.install(Path(result["receipt_path"]), "SYNTHETIC")
         self.assertEqual(installed["status"], "installed")
         self.assertFalse(installed["gameplay_verified"])
-        pushes = [c for c in self.runner.calls if "push" in c]
-        self.assertEqual(len(pushes), 1)
-        self.assertEqual(pushes[0][1:4], ["-s", "SYNTHETIC", "push"])
-        self.assertEqual(Path(pushes[0][4]).resolve(), Path(result["apk_path"]).resolve())
-        self.assertEqual(pushes[0][5], "/data/local/tmp/gosrecomp-install.apk")
         calls = [c for c in self.runner.calls if "install" in c]
         self.assertEqual(len(calls), 1)
-        self.assertEqual(calls[0][1:7], ["-s", "SYNTHETIC", "shell", "pm", "install", "-r"])
-        self.assertEqual(calls[0][7], "/data/local/tmp/gosrecomp-install.apk")
-        self.assertTrue(any(c[1:6] == ["-s", "SYNTHETIC", "shell", "rm", "-f"] for c in self.runner.calls))
+        self.assertEqual(calls[0][1:5], ["-s", "SYNTHETIC", "install", "-r"])
         self.assertFalse(any("uninstall" in c or "clear" in c or "-d" in c for c in self.runner.calls))
 
     def test_unauthorized_or_conflicting_installed_signer_never_forces_update(self):

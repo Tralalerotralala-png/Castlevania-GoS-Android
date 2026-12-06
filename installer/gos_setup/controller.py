@@ -404,22 +404,11 @@ class SetupController:
                             raise SetupError("This build changes game files that are already prepared. Installation was stopped before any phone writes. The installed app and existing files were left intact.")
                         payload_state = transition["kind"]
                 self._check_cancelled()
-                remote_stage = "/data/local/tmp/gosrecomp-install.apk"
-                self._emit("Transferring the selected build to your device…", "install")
-                self._runner.run([adb, "-s", device_id, "push", str(apk), remote_stage],
-                                 cwd=provider.root, label="Android APK transfer", timeout=1200)
-                try:
-                    self._check_cancelled()
-                    self._emit("Installing the selected build while retaining app data…", "install")
-                    response = self._runner.run([adb, "-s", device_id, "shell", "pm", "install", "-r", remote_stage],
-                                                cwd=provider.root, label="Android installation", timeout=1200)
-                    if not re.search(r"^Success\s*$", response, re.M):
-                        raise SetupError("Android did not report a successful installation. Existing app data was not explicitly cleared.")
-                finally:
-                    try:
-                        shell("rm", "-f", remote_stage)
-                    except SetupError:
-                        pass
+                self._emit("Installing the selected build while retaining app data…", "install")
+                response = self._runner.run([adb, "-s", device_id, "install", "-r", str(apk)],
+                                            cwd=provider.root, label="Android installation", timeout=1200)
+                if not re.search(r"^Success\s*$", response, re.M):
+                    raise SetupError("Android did not report a successful installation. Existing app data was not explicitly cleared.")
                 # Read back the installed identity. Installation alone is not a play test.
                 try:
                     installed_path = installed_apk_path(shell("pm", "path", provider.package_id))

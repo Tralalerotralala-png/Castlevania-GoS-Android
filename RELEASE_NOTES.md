@@ -6,7 +6,6 @@
   * Fixed blank button icons on **Gamepad Info** via 4x supersampled Android vector stroke glyphs (`libSymbolImageBundleWrapper.so`) and `IsJoystickSymbolImageEnabled` override.
   * Wired the native iOS 1.4.2 `gsJoystick` controller hooks, `NewInputDevices` (Unity Input System + legacy Android fallback + D-pad mirroring + connect callback), `IsTrigger`, dynamic Xbox/PlayStation/Nintendo layout detection (`_setControllerFamily`), and live button remapping (`outMenuGameSettingControlJoyStickInputCheck::Update`).
   * **Testing note:** Officially tested on physical Android ARM64 hardware (`1.4.2-recompv13`) with a **Nintendo Switch Pro Controller** — crisp button icons, gameplay controls, and remapping all work. It has **not yet been tested across a wide range of controllers** (Xbox, DualSense, 8BitDo, Backbone, etc.); if your controller has unmapped buttons or quirks, please open/re-open an issue with your controller model, connection type (USB/Bluetooth), and Android device details.
-* **More Reliable USB APK Installation (`GoSSetup.exe`):** Switched ADB installation from streamed `adb install -r` to `adb push` + `adb shell pm install -r` (with temp cleanup), avoiding USB transport resets and slow stalls on ~2.5 GB APKs while still retaining all existing saves and app data.
 * **Faster Subsequent Launches:** Android `BootstrapActivity` records `gos-payload.stamp` after verified payload extraction so subsequent launches with unchanged metadata skip redundant per-file hashing while still verifying missing files.
 
 ---

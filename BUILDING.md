@@ -119,11 +119,19 @@ publishing a complete builder.
 3. Select **Check game file**, choose an output folder and select
    **Prepare Android APK**.
 4. Select an explicitly authorized ADB device and choose **Install** only after
-   the APK audit passes. The controller never uninstalls an app or clears data.
-   For reliability and speed on ~2.5 GB APKs, always install via `adb push` to
-   `/data/local/tmp/gosrecomp-install.apk` followed by `adb shell pm install -r`
-   (and `rm -f` cleanup) rather than streamed `adb install -r`, which can hit
-   USB transport resets and stalls on physical devices.
+   the APK audit passes. The controller uses standard `adb install -r` for
+   end-user USB installs and never uninstalls an app or clears data.
+
+### Local developer/QA APK installation method
+
+When doing rapid local developer/QA test installs over USB (outside `GoSSetup.exe`),
+always push the ~2.5 GB APK first and invoke `pm install -r` locally rather than
+using streamed `adb install -r`, which can hit USB transport resets or stalls:
+
+```powershell
+adb -s <device> push GoSRecomp.apk /data/local/tmp/gos-install.apk
+adb -s <device> shell "pm install -r /data/local/tmp/gos-install.apk && rm -f /data/local/tmp/gos-install.apk"
+```
 
 The public source tree contains no game assets or complete private provider.
 Release binaries may contain redistributable build tools and clean-room runtime
