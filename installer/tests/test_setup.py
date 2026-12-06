@@ -293,7 +293,8 @@ class SetupTests(unittest.TestCase):
         self.assertFalse(installed["gameplay_verified"])
         pushes = [c for c in self.runner.calls if "push" in c]
         self.assertEqual(len(pushes), 1)
-        self.assertEqual(pushes[0][1:5], ["-s", "SYNTHETIC", "push", result["apk_path"]])
+        self.assertEqual(pushes[0][1:4], ["-s", "SYNTHETIC", "push"])
+        self.assertEqual(Path(pushes[0][4]).resolve(), Path(result["apk_path"]).resolve())
         self.assertEqual(pushes[0][5], "/data/local/tmp/gosrecomp-install.apk")
         calls = [c for c in self.runner.calls if "install" in c]
         self.assertEqual(len(calls), 1)
