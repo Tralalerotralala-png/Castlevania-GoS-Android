@@ -42,8 +42,19 @@ class ControllerValidatorTests(unittest.TestCase):
             out = Path(td) / "controller_hooks_android.cpp"
             found = MODULE.validate(path)
             out.write_text(MODULE.HOOK_SOURCE, encoding="utf-8")
-            self.assertIn("f_2261858_orig", out.read_text(encoding="utf-8"))
+            text = out.read_text(encoding="utf-8")
+            for sym in (
+                "f_2261858_orig",
+                "f_226147c_orig",
+                "f_15f2d54_orig",
+                "_setControllerFamily",
+                "f_22fda58",
+                "kJoystickConnectionCb",
+                "MarkConnected",
+            ):
+                self.assertIn(sym, text)
             self.assertEqual(found["gsJoystick$$IsTrigger"], 0x2261858)
+            self.assertEqual(found["mvUiManager$$IsJoystickSymbolImageEnabled"], 0x22FDA58)
 
 
 if __name__ == "__main__":

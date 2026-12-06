@@ -1,4 +1,4 @@
-# Castlevania: Grimoire of Souls Android
+# Castlevania: Grimoire of Souls â€” Android
 
 *Castlevania: Grimoire of Souls* (Apple Arcade, iOS 1.4.2) running natively on Android ARM64 through static recompilation.
 Based on [GoSRecomp by BLSNCVS](https://github.com/BLSNCVS/Castlevania-Grimoire-of-Souls-Recomp), inspired by [Unleashed Recompiled](https://github.com/hedge-dev/UnleashedRecomp).
@@ -17,7 +17,7 @@ This project brings the complete, self-contained **iOS 1.4.2** edition natively 
 - **Fully offline:** the game's server is emulated locally inside the portâ€”no account, Apple Arcade subscription, or network connection required.
 - **Restored store & progression:** the in-game store, summons, roster, quests, and upgrades work offline, with saves preserved across updates.
 - **Native OpenGL ES 3.0 rendering:** Metal-to-GLES 3.0 shader pipeline with post-processing, bloom, and the full recompiled SPFX particle effects runtime.
-- **60 fps pacing & touch controls:** locked 60 Hz presentation timing, Android touch input, and every language the game shipped with.
+- **60 fps pacing, touch & controller support:** locked 60 Hz presentation timing, Android touch input, officially tested Android controller support (Xbox, PlayStation, and Nintendo layouts with button remapping and crisp glyph icons), and every language the game shipped with.
 - **Modern Android compatibility:** `arm64-v8a` only (Android 8.0 / API 26+), supporting both 4 KiB and 16 KiB device memory page sizes.
 - **Save-safe setup & first-launch importer:** `BootstrapActivity` verifies file checksums before launch, updates missing files only, and keeps your local saves intact across updates.
 - **Portable Windows setup app (`GoSSetup.exe`):** retro 16-bit gothic pixel-art GUI for checking your iOS 1.4.2 `.ipa`, organizing builds, signing APKs locally, and optionally installing directly to your phone over USB.
@@ -56,8 +56,6 @@ The generated game APK uses the iOS 1.4.2 identity `1.4.2-recompv2` in the curre
 ### Option B: Build Directly on Your Android Phone (No PC Needed)
 
 > **Android builder refresh:** v1.1.1's replacement phone builder is now rebuilt and verified with the classic-ZIP cutoff. SHA-256: `1801527d137e1d2965f924d20696e11219f6d826ab54ad10e75f02141af1afae`. If a stale copy reports `LargeZipFile`, download the current release asset again. See [issue #4](../../issues/4) and the [release checklist](BUILDING.md#large-apk-packaging-android-builder).
->
-> **Updating an installed builder?** Do not uninstall the builder or clear its app data. It stores the local signing key used for game APKs it creates. Losing that key can prevent a new APK from updating your existing game. If Android refuses the builder update, stop and keep both apps installed and their data intact.
 
 1. Download **`GoSBuilder-Android-1.1.1-arm64.apk`** from the [**Releases**](../../releases) page directly on your phone (Android 8.0+ ARM64, ~5 GB free space recommended during conversion) and install it.
 2. Open **GoSRecomp Builder**, tap **1. Select iOS 1.4.2 .ipa**, and pick your unmodified **iOS 1.4.2** `.ipa` file.
@@ -69,16 +67,16 @@ The generated game APK uses the iOS 1.4.2 identity `1.4.2-recompv2` in the curre
 The story, hub, quests, in-game store, summons, roster, upgrades, and particle effects run on ARM64 Android hardware. Known items still being tracked:
 
 - **Supported `.ipa` variants:** The builder accepts the unmodified original **iOS 1.4.2** `.ipa` (`f331e11e...`) and the compatible offline-patched variant (`7405318f...`). Both must contain the pinned iOS 1.4.2 metadata and assets. No other donor identities are accepted.
-- **Controller mapping & remapping ([#2](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/2)):** `v1.1.1` adds the Android Unity activity bridge for standard gamepad/joystick key and motion events. The current iOS 1.4.2 runtime still shows blank labels in **Gamepad Info** because its native `gsJoystick` action/remap table is not wired yet; controller support remains blocked pending the private native-provider fix and physical verification. *(Dual-screen DS-style custom map/bestiary features are out of scope.)*
+- **Controller mapping & remapping ([#2](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/2)):** Officially tested and working on Android ARM64 hardware (`1.4.2-recompv13` runtime refresh) — **Gamepad Info** button glyph labels, gameplay controls, Xbox/PlayStation/Nintendo layouts, and button remapping all work alongside the Android Unity activity bridge. *(Dual-screen DS-style custom map/bestiary features remain out of scope.)*
 - **Startup video playback:** Startup movies are now emitted into both the direct APK asset namespace and the verified external payload namespace. Devices that still report the video dialog should include the device model and Android media codec details in an issue.
 - **Bluetooth audio routing:** connecting Bluetooth headphones mid-session can mute background music while sound effects continue playing. Workaround: connect Bluetooth headphones before launching the game.
 - **Wider device & late-campaign testing:** broader GPU/Android coverage and late-campaign regression checks remain ongoing.
 
 ## Developer docs
 
-- [BUILDING.md](BUILDING.md) Android SDK/NDK diagnostic builds, host unit tests, and contributor rules.
-- [installer/README.md](installer/README.md) Technical details on how `GoSSetup.exe` is built and audited.
-- [RELEASE_NOTES.md](RELEASE_NOTES.md) current release changelog and supported iOS 1.4.2 file details.
+- [BUILDING.md](BUILDING.md) â€” Android SDK/NDK diagnostic builds, host unit tests, and contributor rules.
+- [installer/README.md](installer/README.md) â€” Technical details on how `GoSSetup.exe` is built and audited.
+- [RELEASE_NOTES.md](RELEASE_NOTES.md) â€” current release changelog and supported iOS 1.4.2 file details.
 
 ## Reporting bugs
 

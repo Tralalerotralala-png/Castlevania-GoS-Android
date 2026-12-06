@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Only synthetic test fixtures may contain example values."
+paths = ['''(^|/)(tests|android/bootstrap/tests)/fixtures/''']

@@ -44,7 +44,7 @@ public final class AndroidControllerBridge {
     /** Forward one Android key transition; returns true only when consumed. */
     public static boolean dispatchKeyEvent(KeyEvent event) {
         if (event == null || !isController(event.getSource())) return false;
-        final int action = event.getActionMasked();
+        final int action = event.getAction();
         if (action != KeyEvent.ACTION_DOWN && action != KeyEvent.ACTION_UP) return false;
         if (action == KeyEvent.ACTION_DOWN && event.getRepeatCount() != 0) return false;
         return available() && nativeKey(event.getKeyCode(), action == KeyEvent.ACTION_DOWN);

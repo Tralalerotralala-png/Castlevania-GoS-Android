@@ -5,7 +5,7 @@ produces the Android ARM64 bridge, bootstrap importer, installer and clean-room
 diagnostic tools. It does not contain the original game payload, donor archive,
 translated game objects, signing keys or private Unity distribution.
 
-## Current checkpoint — 2026-12-04
+## Current checkpoint — 2026-12-05
 
 - Supported donor: iOS 1.4.2, Unity 2020.3.30f1, IL2CPP metadata
   v27. `UnityFramework` SHA-256 is
@@ -22,6 +22,15 @@ translated game objects, signing keys or private Unity distribution.
   locally and offers explicit USB installation.
 - Current authorized POCO verification reached Unity and preserved Slot 1. The
   APK and save were intentionally left untouched during this source cleanup.
+- The `feat/v1.1.2-fixes-and-hardening` branch removes deleted legacy CI test
+  selectors, runs the active iOS 1.4.2/controller/readback/builder suites, and
+  fingerprints every bundled shader translator before reusing an on-device
+  AssetBundle cache.
+- Android bootstrap now records `gos-payload.stamp` only after a complete
+  verified import. The stamp is invalidated by an index SHA-256, size or
+  modification-time change; a second unchanged launch skips payload hashing,
+  while changed metadata falls back to stable full verification. Saves and
+  removed index rows remain untouched.
 
 ## Large APK packaging (Android builder)
 
@@ -84,6 +93,23 @@ testing must record package identity, signer, actual Unity presentation, input
 response and save reload separately from host results.
 
 ## Windows builder flow
+
+### Portable-package boundary (release safety)
+
+The `installer/tools/package_portable.py` path produces only the source-only
+Windows installer preview. It intentionally excludes the original-image
+compiler and trusted provider, so it now rejects complete-release ZIP names and
+records `game_builder_included: false` and `donor_to_apk_verified: false` in
+`BUILD_INFO.json`. Missing compiler/provider implementation is an engineering
+dependency, not an authorization request. Do not relabel this artifact as a
+complete builder until the full donor-to-APK path is actually packaged and
+verified.
+
+The native-link audit for the current local translation stage is **958 workspace
+objects plus two NDK startup objects**, as supplied by the existing linker
+response file. This is a build dependency, not a distributable game payload;
+reconstruct it from the owner-supplied donor in a clean build directory before
+publishing a complete builder.
 
 1. Extract the matching `GoSRecomp-Android-*-Windows-x64.zip` into a new folder.
 2. Run `GoSSetup.exe` and drop a lawfully obtained iOS 1.4.2 IPA. The

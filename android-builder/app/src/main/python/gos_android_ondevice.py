@@ -74,6 +74,17 @@ def _sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def _pipeline_fingerprint() -> str:
+    """Fingerprint every on-device translator input used by the bundle cache."""
+    base = Path(__file__).resolve().parent
+    parts = [Path(__file__).read_bytes()]
+    for name in ("convert_shaders_gles3.py", "convert_shaders.py", "msl2gles3.py", "msl2hlsl.py"):
+        script = base / name
+        if script.is_file():
+            parts.append(script.read_bytes())
+    return hashlib.sha256(b"".join(parts)).hexdigest()
+
+
 def _safe_rel(name: str) -> str:
     norm = unicodedata.normalize("NFC", name).replace("\\", "/").lstrip("/")
     parts = [p for p in norm.split("/") if p]
@@ -480,7 +491,7 @@ def build_from_ipa(
     work.mkdir(parents=True, exist_ok=True)
     ab_cas = work / "ab_cas"
     ab_cas.mkdir(parents=True, exist_ok=True)
-    script_fp = hashlib.sha256(b"gos-ondevice-1.0.0-v3").hexdigest()
+    script_fp = _pipeline_fingerprint()
 
     report(0.03, "Verifying & extracting iOS 1.4.2 IPA…")
     app_dir, fw = _extract_verified_ipa(Path(ipa_path), work / "donor_app")

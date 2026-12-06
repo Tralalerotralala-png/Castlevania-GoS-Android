@@ -18,10 +18,9 @@ FORBIDDEN_DIRECTORIES = {".git", "providers", "private", "workspace"}
 
 PORTABLE_README = """GoSRecomp Android Setup — installer preview
 
-Open GoSSetup.exe. Python and native drag-and-drop support are included;
-no Python installation or companion runtime folder is needed. The executable
-unpacks its runtime into a temporary folder while it runs, so startup may take
-a few seconds.
+Open `GoSSetup/GoSSetup.exe`. Python and native drag-and-drop support are
+included in the adjacent `_internal/` directory. Keeping the runtime beside
+the executable avoids the repeated temporary extraction cost of one-file mode.
 
 1. Drop your lawfully obtained compatible original IPA into the window.
 2. Select Check game file. The supported profile is iOS 1.4.2.
@@ -101,8 +100,39 @@ def checked_names(names) -> list[str]:
     return result
 
 
-def audit_frozen_executable(executable: Path) -> dict[str, str | int]:
+def audit_onedir_directory(directory: Path) -> dict[str, object]:
+    """Audit a PyInstaller --onedir tree without executing any payload."""
+    if directory.is_symlink() or not directory.is_dir():
+        raise ValueError("Expected a PyInstaller onedir directory")
+    executable = directory / "GoSSetup.exe"
+    internal = directory / "_internal"
+    if executable.is_symlink() or not executable.is_file() or not executable.read_bytes().startswith(b"MZ"):
+        raise ValueError("A Windows GoSSetup.exe is required in the onedir root")
+    if internal.is_symlink() or not internal.is_dir():
+        raise ValueError("PyInstaller _internal directory is missing")
+    files: dict[str, dict[str, int | str]] = {}
+    for path in sorted(directory.rglob("*")):
+        if path.is_symlink() or not path.is_file():
+            if path.is_symlink(): raise ValueError("Symlinks are not accepted in onedir output")
+            continue
+        rel = path.relative_to(directory).as_posix()
+        checked_names([rel])
+        data = path.read_bytes()
+        files[rel] = {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+    names = [name.lower() for name in files]
+    if not any(re.fullmatch(r"_internal/python\d+\.dll", name) for name in names):
+        raise ValueError("Python must be bundled inside _internal")
+    if not any("tkdnd" in name and name.endswith(".dll") for name in names):
+        raise ValueError("Native Windows drag-and-drop support is missing")
+    encoded = json.dumps(files, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return {"format": "PyInstaller-onedir", "sha256": files["GoSSetup.exe"]["sha256"],
+            "entries": len(files), "toc_sha256": hashlib.sha256(encoded).hexdigest(), "files": files}
+
+
+def audit_frozen_executable(executable: Path) -> dict[str, object]:
     """Inspect the real one-file CArchive, Python module TOC and library ZIP."""
+    if executable.is_dir():
+        return audit_onedir_directory(executable)
     if executable.is_symlink() or not executable.is_file() or executable.name != "GoSSetup.exe":
         raise ValueError("Expected a real Windows GoSSetup.exe file")
     data = executable.read_bytes()
@@ -153,7 +183,7 @@ def audit_frozen_executable(executable: Path) -> dict[str, str | int]:
     if hashlib.sha256(executable.read_bytes()).hexdigest() != digest:
         raise ValueError("Frozen executable changed during inspection")
     encoded = json.dumps(sorted(inventory), separators=(",", ":")).encode("utf-8")
-    return {"sha256": digest, "entries": len(inventory), "toc_sha256": hashlib.sha256(encoded).hexdigest()}
+    return {"format": "PyInstaller-onefile", "sha256": digest, "entries": len(inventory), "toc_sha256": hashlib.sha256(encoded).hexdigest()}
 
 
 def licenses(source: Path, native_versions: dict[str, str]) -> dict[str, bytes]:
@@ -203,6 +233,15 @@ def consolidated_notices(notices: dict[str, bytes], native_versions: dict[str, s
 def package(executable: Path, source: Path, output: Path, commit: str) -> dict[str, str | int]:
     if sys.platform != "win32":
         raise ValueError("Produce the Windows portable package on Windows")
+    # This packager intentionally emits the source-only installer preview. It
+    # does not contain the original-image compiler or a trusted build provider,
+    # so a complete-builder filename would be misleading to users.
+    if not re.search(r"(?:^|-)preview(?:-|\.zip$)", output.name, re.IGNORECASE):
+        raise ValueError(
+            "This package omits the game builder and must retain 'preview' in "
+            "its ZIP filename. Complete the portable build pipeline before "
+            "publishing a full builder."
+        )
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise ValueError("A full source commit SHA is required")
     checksum = output.with_suffix(output.suffix + ".sha256")
@@ -211,23 +250,35 @@ def package(executable: Path, source: Path, output: Path, commit: str) -> dict[s
     frozen = audit_frozen_executable(executable)
     native_versions = runtime_versions()
     notices = licenses(source, native_versions)
-    files = {
-        "GoSSetup.exe": executable.read_bytes(),
+    files = {}
+    if executable.is_dir():
+        for path in sorted(executable.rglob("*")):
+            if path.is_file() and not path.is_symlink():
+                files[path.relative_to(executable).as_posix()] = path.read_bytes()
+    else:
+        files["GoSSetup.exe"] = executable.read_bytes()
+    files.update({
         "README.txt": PORTABLE_README,
         "THIRD_PARTY_NOTICES.txt": consolidated_notices(notices, native_versions),
-    }
-    if hashlib.sha256(files["GoSSetup.exe"]).hexdigest() != frozen["sha256"]:
+    })
+    if executable.is_dir():
+        for name, record in frozen["files"].items():
+            if hashlib.sha256(files.get(name, b"")).hexdigest() != record["sha256"]:
+                raise ValueError("Frozen onedir member changed after inspection")
+    elif hashlib.sha256(files["GoSSetup.exe"]).hexdigest() != frozen["sha256"]:
         raise ValueError("Frozen executable changed after inspection")
     inventory = {name: {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()} for name, data in files.items()}
     files["BUILD_INFO.json"] = (json.dumps({
         "source_commit": commit,
         "scope": "installer-preview-no-game-build-provider",
-        "format": "PyInstaller-onefile",
+        "game_builder_included": False,
+        "donor_to_apk_verified": False,
+        "format": frozen["format"],
         "python": sys.version.split()[0],
         "native_runtime_versions": native_versions,
         "build_dependencies": {name: version(name) for name in ("PyInstaller", "tkinterdnd2", "pyinstaller-hooks-contrib")},
         "files": inventory,
-        "embedded_archive": {"entries": frozen["entries"], "toc_sha256": frozen["toc_sha256"]},
+        "runtime_audit": {"entries": frozen["entries"], "toc_sha256": frozen["toc_sha256"]},
     }, indent=2) + "\n").encode("utf-8")
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as temporary:
@@ -256,7 +307,7 @@ def package(executable: Path, source: Path, output: Path, commit: str) -> dict[s
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--frozen", type=Path, required=True, help="Single-file dist/GoSSetup.exe output")
+    parser.add_argument("--frozen", type=Path, required=True, help="PyInstaller onedir output directory (or legacy executable)")
     parser.add_argument("--source", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--commit", required=True)

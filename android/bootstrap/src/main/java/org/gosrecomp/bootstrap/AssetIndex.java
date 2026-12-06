@@ -4,6 +4,9 @@ import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -35,16 +38,21 @@ public final class AssetIndex {
 
     public final List<Entry> entries;
     public final long totalBytes;
+    /** SHA-256 of the exact index bytes, used to invalidate payload stamps. */
+    public final String id;
 
-    private AssetIndex(List<Entry> entries, long totalBytes) {
+    private AssetIndex(List<Entry> entries, long totalBytes, String id) {
         this.entries = Collections.unmodifiableList(entries);
         this.totalBytes = totalBytes;
+        this.id = id;
     }
 
     /** Requires one internal game image and a nonempty external asset set. */
     public static AssetIndex read(InputStream input) throws IOException {
         if (input == null) throw new IOException("Missing game file index.");
-        try (InputStream in = new BufferedInputStream(input)) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            try (InputStream in = new BufferedInputStream(new DigestInputStream(input, digest))) {
             String first = line(in);
             if (first == null || !first.matches("[1-9][0-9]{0,4}")) {
                 throw new IOException("Invalid game file count.");
@@ -82,8 +90,21 @@ public final class AssetIndex {
                     if (names.contains(name.substring(0, cut))) throw new IOException("File/directory path collision.");
                 }
             }
-            return new AssetIndex(entries, total);
+                return new AssetIndex(entries, total, hex(digest.digest()));
+            }
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IOException("SHA-256 is unavailable.", impossible);
         }
+    }
+
+    private static String hex(byte[] bytes) {
+        char[] result = new char[bytes.length * 2];
+        char[] digits = "0123456789abcdef".toCharArray();
+        for (int i = 0; i < bytes.length; i++) {
+            result[i * 2] = digits[(bytes[i] & 255) >>> 4];
+            result[i * 2 + 1] = digits[bytes[i] & 15];
+        }
+        return new String(result);
     }
 
     public static boolean validPath(String path) {

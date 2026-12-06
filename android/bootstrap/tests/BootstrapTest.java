@@ -215,7 +215,31 @@ public final class BootstrapTest {
                 Path base = directory("repeat"); install(base, payload(), payload());
                 AssetBootstrap.Result result = AssetBootstrap.install(base.resolve("private"), base.resolve("external"), index(payload()),
                         name -> { throw new AssertionError("Existing file should be reused"); }, AssetBootstrap.NEVER_CANCELLED, AssetBootstrap.NO_PROGRESS);
-                check(result.copied == 0 && result.reused == 2, "repeat counts");
+                check(result.copied == 0 && result.reused == 2 && result.hashed == 0, "repeat stamp skips hashing");
+            });
+            test("stamp metadata changes fall back to hashing", () -> {
+                Path base = directory("stamp-metadata"); install(base, payload(), payload());
+                Path asset = base.resolve("external/ab/a.ab");
+                Files.setLastModifiedTime(asset, java.nio.file.attribute.FileTime.fromMillis(
+                        Files.getLastModifiedTime(asset).toMillis() + 1000L));
+                AssetBootstrap.Result result = AssetBootstrap.install(base.resolve("private"), base.resolve("external"), index(payload()),
+                        name -> { throw new AssertionError("Valid existing payload must not be copied"); }, AssetBootstrap.NEVER_CANCELLED, AssetBootstrap.NO_PROGRESS);
+                check(result.copied == 0 && result.hashed == 1, "touched asset was rehashed");
+                byte[] changed = ASSET.clone(); changed[0] ^= 1;
+                Files.write(asset, changed);
+                Files.setLastModifiedTime(asset, java.nio.file.attribute.FileTime.fromMillis(
+                        Files.getLastModifiedTime(asset).toMillis() + 1000L));
+                fails(AssetBootstrap.ExistingDataException.class, () -> AssetBootstrap.install(
+                        base.resolve("private"), base.resolve("external"), index(payload()),
+                        name -> { throw new AssertionError("Corrupt existing payload must not be copied"); },
+                        AssetBootstrap.NEVER_CANCELLED, AssetBootstrap.NO_PROGRESS));
+            });
+            test("index change invalidates payload stamp", () -> {
+                Path base = directory("stamp-index"); install(base, payload(), payload());
+                LinkedHashMap<String, byte[]> changed = payload();
+                changed.put("ab/new.ab", "new asset".getBytes(StandardCharsets.US_ASCII));
+                AssetBootstrap.Result result = install(base, changed, changed);
+                check(result.copied == 1 && result.hashed == 2, "changed index rechecks old files and imports new file");
             });
             test("all existing files preflight before any new writes", () -> {
                 Path base = directory("mismatch"); Files.createDirectories(base.resolve("external/ab"));

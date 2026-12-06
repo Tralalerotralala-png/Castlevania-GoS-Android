@@ -18,6 +18,14 @@ build artifact on CI runs. No fixture, diagnostic APK, or prebuilt owner APK is
 treated as original-image recompilation. Successful static checks never set gameplay
 verification true.
 
+That complete-builder description applies only to a separately verified package
+that actually contains the trusted original-image provider. The
+`package_portable.py` workflow in this tree intentionally creates a
+source-only **preview** and now rejects complete-release filenames; its
+`BUILD_INFO.json` records `game_builder_included: false` and
+`donor_to_apk_verified: false`. Missing compiler/provider implementation is an
+engineering dependency, not an additional authorization requirement.
+
 Generated iOS 1.4.2 APKs use `1.4.2-recompv1` for the first release, then increment only the final digit for compatible updates (`v2`, `v3`, and so on). The generated artifact filename remains `GoSRecomp.apk` for replacement and USB-install flows. Only the pinned iOS 1.4.2 donor identities are accepted.
 
 ## Implemented pieces
@@ -31,7 +39,7 @@ Generated iOS 1.4.2 APKs use `1.4.2-recompv1` for the first release, then increm
 | APK audit | `installer/gos_setup/apk.py` | Complete payload hashes, original identity, required engine libraries, native architecture, bootstrap launcher, version and signature checks |
 | Install | controller's separate `install` action | Explicit authorized device, API/ABI/page-size checks, same-signer update, no uninstall/clear/downgrade, installed APK hash readback |
 | First launch | `android/bootstrap/` | Java 8 importer, lock, path/hash checks, missing-only writes, retry/cancel, Unity handoff only while resumed |
-| Packaging | `installer/tools/package_portable.py` | Single-file Windows executable, dependency notices and SHA-256 inventory; private payload exclusion |
+| Packaging | `installer/tools/package_portable.py` | PyInstaller onedir tree, dependency notices and SHA-256 inventory; private payload exclusion |
 
 The public app identity is `org.gosrecomp.android`. It intentionally differs from
 the established private diagnostic app so testing this release cannot silently

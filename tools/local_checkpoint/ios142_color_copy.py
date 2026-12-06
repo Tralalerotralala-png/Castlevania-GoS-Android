@@ -17,7 +17,7 @@ def bind_color_copy(source: str) -> str:
         pattern = rf'(?m)^    void {name}\(Ctx& c\)\s*\{{(?P<body>.*?)^    \}}'
         matches = list(re.finditer(pattern, source, re.S))
         if len(matches) != 1 or source.count(f'void {name}(') != 1:
-        raise ValueError(f'Recheck iOS 1.4.2 {name} signature')
+            raise ValueError(f'Recheck iOS 1.4.2 {name} signature')
         match = matches[0]
         body = re.sub(r'//[^\n]*', '', match.group('body'))
         actual = re.sub(r'\s+', '', body)
@@ -27,7 +27,7 @@ def bind_color_copy(source: str) -> str:
             # GLES requires a zero border; both known argument forms are safe.
             allowed.add(f'{function}({",".join(args[:-1] + ["0"])});')
         if actual not in allowed:
-        raise ValueError(f'Recheck iOS 1.4.2 {name} argument mapping/body')
+            raise ValueError(f'Recheck iOS 1.4.2 {name} argument mapping/body')
         arguments = ', '.join(f'static_cast<GLint>(c.x[{i}])' for i in coords)
         insertion = f'\n        gos_spfx::UnityColorSource source({arguments});\n        if (!source) return;'
         if function == 'glCopyTexImage2D':

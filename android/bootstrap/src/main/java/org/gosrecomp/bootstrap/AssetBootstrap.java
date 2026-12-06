@@ -11,9 +11,11 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /** Streaming, missing-only importer. Invoke while holding BootstrapGate's lock. */
@@ -38,12 +40,14 @@ public final class AssetBootstrap {
     }
     public static final class Result {
         public final int files, copied, reused;
+        public int hashed;
         public final long bytesCopied;
-        Result(int files, int copied, long bytesCopied) {
+        Result(int files, int copied, long bytesCopied, int hashed) {
             this.files = files;
             this.copied = copied;
             this.reused = files - copied;
             this.bytesCopied = bytesCopied;
+            this.hashed = hashed;
         }
     }
 
@@ -78,12 +82,33 @@ public final class AssetBootstrap {
         List<AssetIndex.Entry> missing = new ArrayList<AssetIndex.Entry>();
         long internalBytes = 0, externalBytes = 0;
         int checked = 0;
+        int hashed = 0;
+        PayloadStamp.Stamp prior = PayloadStamp.read(internal, index.id, index.entries);
+        long[] times = new long[index.entries.size()];
         // Complete existing-file verification before writing any new game file.
-        for (AssetIndex.Entry entry : index.entries) {
+        for (int i = 0; i < index.entries.size(); i++) {
+            AssetIndex.Entry entry = index.entries.get(i);
             checkCancelled(cancellation);
             Path target = target(internal, external, entry);
-            if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
-                verify(target, entry, cancellation, hashBuffer);
+            BasicFileAttributes before;
+            try {
+                before = Files.readAttributes(target, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            } catch (java.nio.file.NoSuchFileException absent) {
+                before = null;
+            }
+            if (before != null) {
+                boolean trusted = prior != null && before.isRegularFile() && before.size() == prior.sizes[i]
+                        && before.lastModifiedTime().toMillis() == prior.times[i];
+                if (trusted) {
+                    BasicFileAttributes after = Files.readAttributes(target, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+                    if (!PayloadStamp.sameFile(before, after)) trusted = false;
+                    else times[i] = after.lastModifiedTime().toMillis();
+                }
+                if (!trusted) {
+                    BasicFileAttributes after = verifyStable(target, entry, cancellation, hashBuffer, before);
+                    times[i] = after.lastModifiedTime().toMillis();
+                    hashed++;
+                }
             } else {
                 missing.add(entry);
                 if (entry.isGameImage()) internalBytes += entry.bytes;
@@ -142,13 +167,19 @@ public final class AssetBootstrap {
                     verify(target, entry, cancellation, hashBuffer);
                 }
                 verify(target, entry, cancellation, hashBuffer);
+                BasicFileAttributes attrs = Files.readAttributes(target, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+                times[index.entries.indexOf(entry)] = attrs.lastModifiedTime().toMillis();
                 progress.changed("preparing", ++processed, missing.size());
             } finally {
                 Files.deleteIfExists(stage);
             }
         }
         checkCancelled(cancellation);
-        return new Result(index.entries.size(), written, bytesWritten);
+        if (prior == null || !Arrays.equals(prior.times, times)) {
+            try { PayloadStamp.write(internal, index.id, index.entries, times); }
+            catch (IOException ignored) { /* cache failure must not block a verified install */ }
+        }
+        return new Result(index.entries.size(), written, bytesWritten, hashed);
     }
 
     static Path root(Path requested) throws IOException {
@@ -186,6 +217,14 @@ public final class AssetBootstrap {
         try (InputStream input = Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS)) {
             if (!hash(input, null, entry.bytes, cancellation, hashBuffer).equals(entry.sha256)) throw new ExistingDataException();
         }
+    }
+
+    private static BasicFileAttributes verifyStable(Path path, AssetIndex.Entry entry,
+            Cancellation cancellation, byte[] hashBuffer, BasicFileAttributes before) throws IOException {
+        verify(path, entry, cancellation, hashBuffer);
+        BasicFileAttributes after = Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+        if (!PayloadStamp.sameFile(before, after)) throw new ExistingDataException();
+        return after;
     }
 
     static String hash(InputStream input, OutputStream output, long expected, Cancellation cancellation) throws IOException {

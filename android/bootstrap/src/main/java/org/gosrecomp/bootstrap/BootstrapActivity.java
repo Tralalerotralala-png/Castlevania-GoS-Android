@@ -174,7 +174,7 @@ public final class BootstrapActivity extends Activity {
             try {
                 File external = app.getExternalFilesDir(null);
                 if (external == null) throw new IOException("Game storage is unavailable.");
-                BootstrapGate.prepare(app.getFilesDir().getCanonicalFile().toPath(),
+                AssetBootstrap.Result result = BootstrapGate.prepare(app.getFilesDir().getCanonicalFile().toPath(),
                         // Resolve the OS-provided storage root, then check every app-owned descendant.
                         new File(external.getCanonicalFile(), "data/cache").toPath(),
                         new File(app.getApplicationInfo().sourceDir), cancelled::get,
@@ -186,7 +186,8 @@ public final class BootstrapActivity extends Activity {
                         });
                 if (cancelled.get()) throw new InterruptedIOException();
                 text = "Game files verified. Starting…";
-                GameRuntimePolicy.stage("preparation_complete");
+                GameRuntimePolicy.stage("preparation_complete hashed=" + result.hashed
+                        + " copied=" + result.copied + " reused=" + result.reused);
                 state = State.READY;
             } catch (InterruptedIOException cancelledWork) {
                 text = "Preparation paused. Verified files were kept; resume when ready.";

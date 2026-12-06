@@ -2,7 +2,7 @@
 
 Generated iOS 1.4.2 game APKs use the stable `1.4.2-recompv1` identity, advancing only the final digit for later compatible updates. The output file remains `GoSRecomp.apk` for replacement and USB-install flows. Only the pinned iOS 1.4.2 donor identities are accepted.
 
-Provides the retro gothic pixel-art desktop interface, original iOS 1.4.2 IPA inspection, local build-provider orchestration, APK alignment/signing/auditing, and explicit USB device installation controls. The **`v1.0.0` GitHub Release** (`GoSRecomp-Android-1.0.0-Windows-x64.zip`) bundles `GoSSetup.exe` alongside `providers/default.json` and `providers/gos_builder.exe` so users can convert their own unmodified iOS 1.4.2 `.ipa` into a playable APK out of the box, while GitHub Actions CI builds the source-only `GoSSetup.exe` preview artifact (`GoSSetup-Windows-x64-preview.zip`) for repository checks.
+Provides the retro gothic pixel-art desktop interface, original iOS 1.4.2 IPA inspection, local build-provider orchestration, APK alignment/signing/auditing, and explicit USB device installation controls. The source-only Windows package is a **preview**: it contains no complete original-image compiler or trusted provider and cannot turn an IPA into a playable APK by itself. A complete-builder release must be separately produced and verified from the owner-supplied donor before it may use a non-preview filename.
 
 No game assets, original iOS executables, save files, or signing keys are included in any package.
 
@@ -10,7 +10,7 @@ No game assets, original iOS executables, save files, or signing keys are includ
 
 Extract `GoSSetup-Windows-x64-preview.zip`, then open **GoSSetup.exe**. It is one self-contained executable with Python, Tk and native drag-and-drop included; users do not install Python or keep a companion runtime directory. Startup can take a few seconds while the executable prepares its temporary runtime.
 
-The ZIP has only four files: `GoSSetup.exe`, a short `README.txt`, complete `THIRD_PARTY_NOTICES.txt`, and `BUILD_INFO.json` with source/dependency provenance and file hashes. Keep the notices with redistributed copies. A separate `.sha256` file verifies the complete download.
+The preview ZIP has only four files: `GoSSetup.exe`, a short `README.txt`, complete `THIRD_PARTY_NOTICES.txt`, and `BUILD_INFO.json` with source/dependency provenance and file hashes. Keep the notices with redistributed copies. A separate `.sha256` file verifies the complete download. The build metadata explicitly records that the game builder and donor-to-APK verification are not included.
 
 1. Drop your lawfully obtained compatible original iOS 1.4.2 `.ipa` into the altar drop zone, or choose **Browse…**.
 2. Select **Check game file**. The supported input is an **iOS 1.4.2 IPA**. Matching a filename or version number alone is insufficient; the donor binary and metadata identities are checked against the accepted SHA-256 pins.
@@ -65,19 +65,19 @@ Build the Windows executable on Windows using the pinned dependencies:
 
 ```text
 python -m PyInstaller --noconfirm --clean installer/GoSSetup.spec
-dist/GoSSetup.exe --self-test --self-test-report frozen-check.json
-python installer/tools/package_portable.py --frozen dist/GoSSetup.exe --output release/GoSSetup-Windows-x64-preview.zip --commit <full-source-commit-sha>
+dist/GoSSetup/GoSSetup.exe --self-test --self-test-report frozen-check.json
+python installer/tools/package_portable.py --frozen dist/GoSSetup --output release/GoSSetup-Windows-x64-preview.zip --commit <full-source-commit-sha>
 ```
 
 The GitHub Actions **Windows installer preview** workflow runs the source tests, tests both source and frozen desktop runtimes, and packages the result with SHA-256 checksums, compact build metadata and complete runtime license notices. It uploads a build artifact only; it does not publish a playable-game release or consume private game inputs.
 
 Packaging requires a desktop session to load and record the Tcl, Tk and TkDND versions. It includes the exact upstream notices tracked in `installer/licenses`, because Windows Python installations may omit standalone Tcl/Tk license files. A missing notice or unreviewed native runtime version stops packaging. Updating a native dependency requires reviewing its corresponding notice and version gate; the packager does not download licenses.
 
-The packager inspects the executable's real PyInstaller archive, embedded Python-module table and standard-library ZIP without executing their code. It requires Python and native TkDnD inside the executable, rejects external dependencies, links, private providers and known game/signing payload paths, and records the embedded table's digest. The executable hash covers all bundled runtime bytes. These checks are not a legal determination or a general detector of arbitrary copyrighted bytes. Inspect the final artifact before any public release. The Windows executable is not Authenticode-signed by this workflow.
+The packager inspects the complete PyInstaller onedir tree, embedded Python-module table and standard-library ZIP without executing their code. It requires Python and native TkDnD inside `_internal/`, rejects external dependencies, links, private providers and known game/signing payload paths, and records the runtime inventory digest. The per-file hashes cover all bundled runtime bytes. These checks are not a legal determination or a general detector of arbitrary copyrighted bytes. Inspect the final artifact before any public release. The Windows executable is not Authenticode-signed by this workflow.
 
 ## Build references
 
-- [PyInstaller 6.22.3](https://pypi.org/project/pyinstaller/6.22.3/), [specification files](https://pyinstaller.org/en/stable/spec-files.html) and [single-file runtime behavior](https://pyinstaller.org/en/stable/operating-mode.html#how-the-one-file-program-works).
+- [PyInstaller 6.22.3](https://pypi.org/project/pyinstaller/6.22.3/), [specification files](https://pyinstaller.org/en/stable/spec-files.html) and [onedir runtime behavior](https://pyinstaller.org/en/stable/operating-mode.html#bundling-to-one-folder).
 - [tkinterdnd2 0.7.0](https://pypi.org/project/tkinterdnd2/0.7.0/), including its native drop event handling and automatic PyInstaller hook.
 - [Tcl 8.6.15 license](https://github.com/tcltk/tcl/blob/core-8-6-15/license.terms) and [Tk 8.6.15 license](https://github.com/tcltk/tk/blob/core-8-6-15/license.terms), copied verbatim.
 - [TkDND 2.10.3 license](https://github.com/Squiblydoo/tkdnd/blob/f2b256ecf374595fa20005c479655e9fd72889f8/license.terms), copied verbatim from the fork supplying the native runtime bundled by tkinterdnd2. Its [VERSION file](https://github.com/Squiblydoo/tkdnd/blob/f2b256ecf374595fa20005c479655e9fd72889f8/VERSION) identifies 2.10.3. The license text is unchanged from the previously cited 2.9.5 version.

@@ -85,6 +85,29 @@ class BuilderPipelineTests(unittest.TestCase):
                         f"{info.filename} data_offset={data_offset} is not 4-byte aligned",
                     )
 
+    def test_android_pipeline_fingerprint_changes_with_each_shader_script(self):
+        if str(ANDROID_PY) not in sys.path:
+            sys.path.insert(0, str(ANDROID_PY))
+        try:
+            ondev = _load_module("gos_android_ondevice_fingerprint", ANDROID_PY / "gos_android_ondevice.py")
+        except ModuleNotFoundError as exc:
+            self.skipTest(f"Optional runtime dependency unavailable: {exc}")
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            for name in ("gos_android_ondevice.py", "convert_shaders_gles3.py", "convert_shaders.py", "msl2gles3.py", "msl2hlsl.py"):
+                (root / name).write_bytes((ANDROID_PY / name).read_bytes())
+            original = ondev.__file__
+            ondev.__file__ = str(root / "gos_android_ondevice.py")
+            try:
+                baseline = ondev._pipeline_fingerprint()
+                for name in ("convert_shaders_gles3.py", "convert_shaders.py", "msl2gles3.py", "msl2hlsl.py"):
+                    target = root / name
+                    target.write_bytes(target.read_bytes() + b"\n# synthetic cache invalidation\n")
+                    self.assertNotEqual(baseline, ondev._pipeline_fingerprint(), name)
+                    target.write_bytes((ANDROID_PY / name).read_bytes())
+            finally:
+                ondev.__file__ = original
+
     def test_target_platform_patch_only_rewrites_version22_ios(self):
         if str(ANDROID_PY) not in sys.path:
             sys.path.insert(0, str(ANDROID_PY))

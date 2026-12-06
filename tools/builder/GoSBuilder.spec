@@ -31,15 +31,13 @@ a = Analysis(
 )
 pyz = PYZ(a.pure)
 exe = EXE(
-    pyz,
-    a.scripts,
-    a.binaries,
-    a.datas,
-    [],
+    pyz, a.scripts, [], [], [],
     name="gos_builder",
     debug=False,
     bootloader_ignore_signals=False,
-    strip=False,
-    upx=False,
-    console=True,
+    strip=False, upx=False, console=True, exclude_binaries=True,
+)
+coll = COLLECT(
+    exe, a.binaries, a.datas,
+    strip=False, upx=False, name="gos_builder",
 )

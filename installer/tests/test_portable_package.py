@@ -15,6 +15,24 @@ HAS_PYINSTALLER = importlib.util.find_spec("PyInstaller") is not None
 
 
 class PortablePackageTests(unittest.TestCase):
+    def test_incomplete_builder_cannot_be_packaged_as_full_release(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name in (
+                "GoSSetup-Windows-x64.zip",
+                "GoSSetup-Windows-x64-source-builder.zip",
+                "notpreview.zip",
+            ):
+                with self.subTest(name=name), mock.patch.object(portable.sys, "platform", "win32"):
+                    with self.assertRaisesRegex(ValueError, "omits the game builder"):
+                        portable.package(
+                            root / "GoSSetup.exe",
+                            SOURCE.parents[1],
+                            root / name,
+                            "a" * 40,
+                        )
+                    self.assertFalse((root / name).exists())
+
     def test_native_notices_preserved_without_system_license_files(self):
         source = SOURCE.parents[1]
         versions = {name: notice[0] for name, notice in portable.NATIVE_NOTICES.items()}
@@ -138,7 +156,7 @@ class FrozenArchiveTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             executable = self.make_runtime(root)
-            output = root / "preview.zip"
+            output = root / "GoSSetup-preview.zip"
             versions = {name: notice[0] for name, notice in portable.NATIVE_NOTICES.items()}
             notices = portable.native_licenses(SOURCE.parents[1], versions)
             with mock.patch.object(portable.sys, "platform", "win32"), \
@@ -152,6 +170,8 @@ class FrozenArchiveTests(unittest.TestCase):
                     info = json.loads(archive.read("BUILD_INFO.json"))
                     self.assertEqual("a" * 40, info["source_commit"])
                     self.assertEqual("PyInstaller-onefile", info["format"])
+                    self.assertIs(info["game_builder_included"], False)
+                    self.assertIs(info["donor_to_apk_verified"], False)
                     for name, record in info["files"].items():
                         data = archive.read(name)
                         self.assertEqual(len(data), record["bytes"])
@@ -160,10 +180,36 @@ class FrozenArchiveTests(unittest.TestCase):
                         self.assertIn(notice, archive.read("THIRD_PARTY_NOTICES.txt"))
                 digest = hashlib.sha256(output.read_bytes()).hexdigest()
                 self.assertEqual(digest, result["sha256"])
-                self.assertEqual(f"{digest}  preview.zip\n", output.with_suffix(".zip.sha256").read_text())
+                self.assertEqual(
+                    f"{digest}  GoSSetup-preview.zip\n",
+                    output.with_suffix(".zip.sha256").read_text(),
+                )
                 with self.assertRaises(FileExistsError):
                     portable.package(executable, SOURCE.parents[1], output, "a" * 40)
                 self.assertEqual(digest, hashlib.sha256(output.read_bytes()).hexdigest())
+
+    def test_onedir_tree_is_audited_and_packaged(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            frozen = self.make_runtime(root)
+            onedir = root / "GoSSetup"
+            internal = onedir / "_internal"
+            internal.mkdir(parents=True)
+            (onedir / "GoSSetup.exe").write_bytes(frozen.read_bytes())
+            (internal / "python312.dll").write_bytes(b"MZpython synthetic")
+            (internal / "tkdnd.dll").write_bytes(b"MZtkdnd synthetic")
+            audit = portable.audit_frozen_executable(onedir)
+            self.assertEqual("PyInstaller-onedir", audit["format"])
+            output = root / "GoSSetup-preview.zip"
+            versions = {name: notice[0] for name, notice in portable.NATIVE_NOTICES.items()}
+            notices = portable.native_licenses(SOURCE.parents[1], versions)
+            with mock.patch.object(portable.sys, "platform", "win32"), \
+                 mock.patch.object(portable, "runtime_versions", return_value=versions), \
+                 mock.patch.object(portable, "licenses", return_value=notices), \
+                 mock.patch.object(portable, "version", return_value="synthetic-test-version"):
+                result = portable.package(onedir, SOURCE.parents[1], output, "a" * 40)
+            self.assertEqual("PyInstaller-onedir", json.loads(zipfile.ZipFile(output).read("BUILD_INFO.json"))["format"])
+            self.assertGreater(result["files"], 5)
 
 
 if __name__ == "__main__":
