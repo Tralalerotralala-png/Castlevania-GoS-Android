@@ -30,7 +30,9 @@ public final class AssetBootstrap {
     public static final Cancellation NEVER_CANCELLED = () -> false;
     public static final Progress NO_PROGRESS = (phase, completed, total) -> { };
     private static final long STORAGE_RESERVE = 16L * 1024 * 1024;
-    private static final int HASH_BUFFER_SIZE = 128 * 1024;
+    // A larger shared buffer reduces read/write syscalls during first-launch
+    // preparation without increasing per-file memory use.
+    private static final int HASH_BUFFER_SIZE = 1024 * 1024;
 
     public static final class ExistingDataException extends IOException {
         ExistingDataException() { super("Existing game files belong to a different build. Your files were preserved."); }
@@ -141,7 +143,6 @@ public final class AssetBootstrap {
             checkCancelled(cancellation);
             Path target = target(internal, external, entry);
             Files.createDirectories(target.getParent());
-            target = target(internal, external, entry);
             Path stage = temporary(target, entry);
             // CREATE_NEW prevents following or truncating an unexpected staging path.
             Files.createFile(stage);
@@ -156,7 +157,14 @@ public final class AssetBootstrap {
                     channel.force(true);
                 }
                 checkCancelled(cancellation);
-                verify(stage, entry, cancellation, hashBuffer);
+                // hash(...) authenticated the source bytes while writing the
+                // newly-created, digest-named staging file. Re-hashing that
+                // private staging file only doubled first-launch I/O;
+                // the destination is still fully verified after the move.
+                if (!Files.isRegularFile(stage, LinkOption.NOFOLLOW_LINKS)
+                        || Files.size(stage) != entry.bytes) {
+                    throw new IOException("Packaged game data was truncated while staging.");
+                }
                 target = target(internal, external, entry);
                 try {
                     // Do not use REPLACE_EXISTING or ATOMIC_MOVE: the latter may replace a target.

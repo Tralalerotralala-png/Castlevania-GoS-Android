@@ -549,7 +549,11 @@ def build_from_ipa(
                 shutil.copyfile(src, dst)
 
         done = 0
-        workers = min(8, os.cpu_count() or 4)
+        # AssetBundle conversion is memory-heavy. Reserve one core and cap
+        # parallelism so two-/four-core phones stay responsive instead of
+        # thrashing or thermal-throttling during the build.
+        cpu_count = max(1, os.cpu_count() or 1)
+        workers = max(1, min(6, cpu_count - 1 if cpu_count > 1 else 1))
         with ThreadPoolExecutor(max_workers=workers) as pool:
             futs = [pool.submit(_do_ab, p) for p in ab_files]
             for fut in as_completed(futs):

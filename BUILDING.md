@@ -5,7 +5,7 @@ produces the Android ARM64 bridge, bootstrap importer, installer and clean-room
 diagnostic tools. It does not contain the original game payload, donor archive,
 translated game objects, signing keys or private Unity distribution.
 
-## Current checkpoint — 2026-12-05
+## Current checkpoint — 2026-12-06
 
 - Supported donor: iOS 1.4.2, Unity 2020.3.30f1, IL2CPP metadata
   v27. `UnityFramework` SHA-256 is
@@ -30,7 +30,14 @@ translated game objects, signing keys or private Unity distribution.
   verified import. The stamp is invalidated by an index SHA-256, size or
   modification-time change; a second unchanged launch skips payload hashing,
   while changed metadata falls back to stable full verification. Saves and
-  removed index rows remain untouched.
+  removed index rows remain untouched. Missing-file preparation now authenticates
+  bytes while streaming and avoids a redundant pre-move rehash; the importer
+  uses a 1 MiB shared I/O buffer to reduce first-launch storage overhead on
+  lower-end phones.
+- The on-device AssetBundle translator reserves one CPU core and caps parallel
+  conversion at six workers, reducing memory pressure and thermal throttling on
+  two- and four-core phones while retaining the existing content-addressed
+  cache.
 
 ## Large APK packaging (Android builder)
 
