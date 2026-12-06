@@ -75,7 +75,7 @@ class SetupWindow:
         self._drop_hover = False
         self._drop_drag = False
 
-        root.title("GoSRecomp · Android Setup")
+        root.title(f"GoSRecomp · Android Setup · Builder v{INSTALLER_VERSION}")
         root.configure(bg=BG)
         root.protocol("WM_DELETE_WINDOW", self.close)
         root.bind("<Destroy>", self._on_destroy, add="+")
@@ -112,6 +112,18 @@ class SetupWindow:
         self.header_canvas = tk.Canvas(self._outer, height=92, bg=SKY, highlightthickness=0, bd=0)
         self.header_canvas.pack(fill="x", pady=(0, 12))
         self.header_canvas.bind("<Configure>", self._paint_header)
+
+        # Keep the builder identity in the client area for screenshots even
+        # when the operating-system title bar is cropped or hidden.
+        self.version_badge = tk.Label(
+            self._outer,
+            text=f"BUILDER VERSION  {INSTALLER_VERSION}",
+            bg=BG,
+            fg=GOLD_BRIGHT,
+            font=("Consolas", 9, "bold"),
+            anchor="e",
+        )
+        self.version_badge.pack(fill="x", pady=(0, 8))
 
         # 2. Classic Castlevania Top-HUD Step Bar
         hud_bar = tk.Frame(self._outer, bg=BG, bd=0)

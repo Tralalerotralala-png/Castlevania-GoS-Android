@@ -98,6 +98,15 @@ public class MainActivity extends Activity {
         title.setGravity(Gravity.CENTER_HORIZONTAL);
         root.addView(title);
 
+        TextView version = new TextView(this);
+        version.setText("BUILDER VERSION  " + BuildConfig.VERSION_NAME);
+        version.setTextColor(gold);
+        version.setTextSize(11);
+        version.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        version.setGravity(Gravity.CENTER_HORIZONTAL);
+        version.setPadding(0, dp(4), 0, 0);
+        root.addView(version);
+
         TextView subtitle = new TextView(this);
         subtitle.setText("On-Device iOS 1.4.2 -> Android ARM64 APK Builder");
         subtitle.setTextColor(muted);

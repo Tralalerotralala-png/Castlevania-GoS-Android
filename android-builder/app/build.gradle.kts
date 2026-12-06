@@ -11,8 +11,8 @@ android {
         applicationId = "org.gosrecomp.builder"
         minSdk = 26
         targetSdk = 34
-        versionCode = 101
-        versionName = "1.0.1"
+        versionCode = 112
+        versionName = "1.1.2"
 
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -22,6 +22,11 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    // MainActivity uses the Gradle versionName for the in-window builder badge.
+    buildFeatures {
+        buildConfig = true
     }
 
     androidResources {
