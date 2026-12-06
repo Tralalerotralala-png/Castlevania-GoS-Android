@@ -63,6 +63,11 @@ emitter at `tools/local_checkpoint/ios142_controller.py`. It targets the iOS
 game's trigger table, overrides `mvUiManager::IsJoystickSymbolImageEnabled` to
 `true` on Android, invokes `callbackJoystickConnection(true)` on connect, and
 handles button remapping in `outMenuGameSettingControlJoyStickInputCheck::Update`.
+
+The Android builder also patches the converted legacy `InputManager`: every
+`Submit*` axis keeps its existing keyboard/iOS binding and gains
+`joystick button 0`, so the controller's bottom face button activates focused
+menus and dialogs as well as gameplay.
 The generated C++ remains outside Git with the donor translation, and no donor
 binaries, generated game C++, or private offsets belong in this repository.
 

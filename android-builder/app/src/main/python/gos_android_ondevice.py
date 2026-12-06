@@ -63,6 +63,24 @@ CORE_SHADER_RELS = {
 STARTUP_MOVIE_PREFIX = "Movie/AppleLogo/"
 
 
+def _patch_input_manager_for_android(tree: dict) -> bool:
+    """Make the Android bottom face button a legacy Unity UI Submit alias."""
+    changed = False
+    for axis in tree.get("m_Axes", []):
+        name = axis.get("m_Name", "")
+        if not isinstance(name, str) or not name.lower().startswith("submit"):
+            continue
+        positive = axis.get("positiveButton", "")
+        alternate = axis.get("altPositiveButton", "")
+        if positive == "joystick button 0" or alternate == "joystick button 0":
+            continue
+        # Keep the existing keyboard positive binding (return/enter/button14)
+        # and use the alternate slot for Android's standard BUTTON_A mapping.
+        axis["altPositiveButton"] = "joystick button 0"
+        changed = True
+    return changed
+
+
 def self_check() -> str:
     return f"ok UnityPy={UnityPy.__version__} lz4={lz4.__version__}"
 
@@ -251,6 +269,10 @@ def _patch_ggm(src: Path, dst: Path) -> None:
                     changed = True
             if changed:
                 obj.save_typetree(sm)
+        elif obj.type.name == "InputManager":
+            tree = obj.read_typetree()
+            if _patch_input_manager_for_android(tree):
+                obj.save_typetree(tree)
     if not patched:
         raise RuntimeError("BuildSettings missing in globalgamemanagers.")
     saved = _patch_serialized_target_platform_bytes(env.file.save())

@@ -50,6 +50,29 @@ class BuilderPipelineTests(unittest.TestCase):
             self.assertIn('rel_movie.startswith(STARTUP_MOVIE_PREFIX)', source)
             self.assertIn("external payload cache is mounted", source)
 
+    def test_android_builder_aliases_button_a_to_unity_submit(self):
+        for path in (WIN_BUILDER, ANDROID_PY / "gos_android_ondevice.py"):
+            source = path.read_text(encoding="utf-8")
+            self.assertIn("def _patch_input_manager_for_android", source)
+            self.assertIn('axis["altPositiveButton"] = "joystick button 0"', source)
+            self.assertIn('obj.type.name == "InputManager"', source)
+
+    def test_submit_alias_preserves_keyboard_binding(self):
+        if str(ANDROID_PY) not in sys.path:
+            sys.path.insert(0, str(ANDROID_PY))
+        try:
+            ondev = _load_module("gos_android_ondevice_submit", ANDROID_PY / "gos_android_ondevice.py")
+        except ModuleNotFoundError as exc:
+            self.skipTest(f"Optional runtime dependency unavailable: {exc}")
+        tree = {"m_Axes": [
+            {"m_Name": "Submit", "positiveButton": "return", "altPositiveButton": "enter"},
+            {"m_Name": "Horizontal", "positiveButton": "right", "altPositiveButton": "d"},
+        ]}
+        self.assertTrue(ondev._patch_input_manager_for_android(tree))
+        self.assertEqual(tree["m_Axes"][0]["positiveButton"], "return")
+        self.assertEqual(tree["m_Axes"][0]["altPositiveButton"], "joystick button 0")
+        self.assertFalse(ondev._patch_input_manager_for_android(tree))
+
     def test_android_ondevice_self_check_and_zip_alignment(self):
         if str(ANDROID_PY) not in sys.path:
             sys.path.insert(0, str(ANDROID_PY))
