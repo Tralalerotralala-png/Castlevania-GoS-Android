@@ -54,6 +54,7 @@ constexpr size_t kJoystickConnectionCb = 0x30; // CallbackJoystickConnection cal
 constexpr size_t kJoystickConnected = 0x38;    // bool <connected>k__BackingField
 constexpr size_t kAxisL = 0x54;              // Vector2 m_axis_l
 constexpr size_t kFlags = 0x84;              // int m_flags
+constexpr size_t kFlagsDefault = 0x8c;       // int m_flags_default
 constexpr size_t kAxisNames = 0x98;          // string[] m_axis_names
 constexpr size_t kDevice = 0xd0;             // Gamepad m_currentDevice
 constexpr size_t kInputCallback = 0x18;      // Action<gsJoystick.TRIGGER> callback
@@ -350,10 +351,12 @@ void f_226147c(Ctx& c) {
         float* axis = &Field<float>(self, kAxisL);
         axis[0] = g_pad.left[0]; axis[1] = g_pad.left[1];
         axis[2] = g_pad.right[0]; axis[3] = g_pad.right[1];
-        int32_t& flags = Field<int32_t>(self, kFlags);
         bool u = g_pad.pressed[DPAD_U], r = g_pad.pressed[DPAD_R];
         bool d = g_pad.pressed[DPAD_D], l = g_pad.pressed[DPAD_L];
-        flags |= (u << LSTICK_U) | (r << LSTICK_R) | (d << LSTICK_D) | (l << LSTICK_L);
+        uint32_t dpad_dir = (uint32_t(u) << LSTICK_U) | (uint32_t(r) << LSTICK_R) |
+                            (uint32_t(d) << LSTICK_D) | (uint32_t(l) << LSTICK_L);
+        Field<int32_t>(self, kFlags) |= int32_t(dpad_dir);
+        Field<int32_t>(self, kFlagsDefault) |= int32_t(dpad_dir);
         if (axis[0] * axis[0] + axis[1] * axis[1] < .04f) {
             axis[0] = float(r) - float(l); axis[1] = float(u) - float(d);
         }

@@ -74,8 +74,8 @@ def _patch_input_manager_for_android(tree: dict) -> bool:
             positive = axis.get("positiveButton", "")
             alternate = axis.get("altPositiveButton", "")
             if positive != "joystick button 0" and alternate != "joystick button 0":
-                # Keep the existing keyboard positive binding (return/enter/button14)
-                # and use the alternate slot for Android's standard BUTTON_A mapping.
+                # Keep the existing keyboard positive binding (return/enter/
+                # button14) and use the alternate slot for Android BUTTON_A.
                 axis["altPositiveButton"] = "joystick button 0"
                 changed = True
         elif name == "Horizontal":

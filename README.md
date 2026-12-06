@@ -37,7 +37,7 @@ The generated game APK uses the iOS 1.4.2 identity `1.4.2-recompv2` in the curre
 ### Steps
 1. **Download the Windows setup & builder package:**
    - Open the [**Releases**](../../releases) page on GitHub.
-   - Download **`GoSRecomp-Android-1.1.2-Windows-x64.zip`** (do **not** download "Source code" unless you are a developer building from source).
+   - Download **`GoSRecomp-Android-1.1.3-Windows-x64.zip`** (do **not** download "Source code" unless you are a developer building from source).
    - Right-click the `.zip` file â†’ **Extract Allâ€¦** into a new, empty folder on your PC (for example, `C:\GoSSetup`). Keep `GoSSetup.exe` and the `providers` folder together in that extracted folder.
 2. **Open `GoSSetup.exe`:**
    - Double-click **`GoSSetup.exe`** inside that extracted folder.
@@ -55,9 +55,9 @@ The generated game APK uses the iOS 1.4.2 identity `1.4.2-recompv2` in the curre
 
 ### Option B: Build Directly on Your Android Phone (No PC Needed)
 
-> **Android builder refresh:** v1.1.1's replacement phone builder is now rebuilt and verified with the classic-ZIP cutoff. SHA-256: `1801527d137e1d2965f924d20696e11219f6d826ab54ad10e75f02141af1afae`. If a stale copy reports `LargeZipFile`, download the current release asset again. See [issue #4](../../issues/4) and the [release checklist](BUILDING.md#large-apk-packaging-android-builder).
+> **Android builder refresh:** v1.1.2's replacement phone builder is now rebuilt and verified with the classic-ZIP cutoff. SHA-256: `1801527d137e1d2965f924d20696e11219f6d826ab54ad10e75f02141af1afae`. If a stale copy reports `LargeZipFile`, download the current release asset again. See [issue #4](../../issues/4) and the [release checklist](BUILDING.md#large-apk-packaging-android-builder).
 
-1. Download **`GoSBuilder-Android-1.1.1-arm64.apk`** from the [**Releases**](../../releases) page directly on your phone (Android 8.0+ ARM64, ~5 GB free space recommended during conversion) and install it.
+1. Download **`GoSBuilder-Android-1.1.3-arm64.apk`** from the [**Releases**](../../releases) page directly on your phone (Android 8.0+ ARM64, ~5 GB free space recommended during conversion) and install it.
 2. Open **GoSRecomp Builder**, tap **1. Select iOS 1.4.2 .ipa**, and pick your unmodified **iOS 1.4.2** `.ipa` file.
 3. Tap **2. Build GoSRecomp.apk** and wait a few minutes while it converts your game assets/shaders locally and signs the APK with your phone's local key.
 4. Tap **3. Install GoSRecomp.apk** when finished (allow "Install unknown apps" for GoSRecomp Builder if prompted).
@@ -67,7 +67,7 @@ The generated game APK uses the iOS 1.4.2 identity `1.4.2-recompv2` in the curre
 The story, hub, quests, in-game store, summons, roster, upgrades, and particle effects run on ARM64 Android hardware. Known items still being tracked:
 
 - **Supported `.ipa` variants:** The builder accepts the unmodified original **iOS 1.4.2** `.ipa` (`f331e11e...`) and the compatible offline-patched variant (`7405318f...`). Both must contain the pinned iOS 1.4.2 metadata and assets. No other donor identities are accepted.
-- **Controller mapping & remapping ([#2](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/2)):** Now included and working in **`v1.1.2`** — **Gamepad Info** renders crisp button glyph labels instead of blank boxes, Xbox/PlayStation/Nintendo layouts switch dynamically, D-pad/stick inputs work in menus and gameplay, and button remapping works. *(So far only tested on physical Android hardware with a single **Nintendo Switch Pro Controller**; not yet tested across a wide range of third-party controllers. Dual-screen DS-style custom map/bestiary features remain out of scope.)*
+- **Controller mapping & remapping ([#2](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/2)):** Now included and working in **`v1.1.2` / `v1.1.3`** — **Gamepad Info** renders crisp button glyph labels instead of blank boxes, Xbox/PlayStation/Nintendo layouts switch dynamically, D-pad/stick inputs work in menus and gameplay, and button remapping works. *(So far only tested on physical Android hardware with a single **Nintendo Switch Pro Controller**; not yet tested across a wide range of third-party controllers. Dual-screen DS-style custom map/bestiary features remain out of scope.)*
 - **Startup video playback:** Startup movies are now emitted into both the direct APK asset namespace and the verified external payload namespace. Devices that still report the video dialog should include the device model and Android media codec details in an issue.
 - **Bluetooth audio routing:** connecting Bluetooth headphones mid-session can mute background music while sound effects continue playing. Workaround: connect Bluetooth headphones before launching the game.
 - **Wider device & late-campaign testing:** broader GPU/Android coverage and late-campaign regression checks remain ongoing.

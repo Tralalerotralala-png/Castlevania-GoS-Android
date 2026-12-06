@@ -65,9 +65,7 @@ maintainer repackager, not the missing original-image build provider.
 See [the provider protocol](../installer/PROVIDER_PROTOCOL.md). A provider is
 executable software from a trusted project maintainer; hashes identify it but do
 not make an unknown download trustworthy. A user-supplied image can never supply
-commands, a provider or tool paths. The GitHub Actions preview has no enabled default provider. For a
-ready-to-use installer, extract the full Windows ZIP from GitHub Releases and
-keep `GoSSetup.exe` beside its bundled `providers` folder.
+commands, a provider or tool paths. The release has no enabled default provider.
 
 A ready provider must reproduce, starting from a newly verified original image:
 

@@ -159,7 +159,7 @@ public final class AssetBootstrap {
                 checkCancelled(cancellation);
                 // hash(...) authenticated the source bytes while writing the
                 // newly-created, digest-named staging file. Re-hashing that
-                // private staging file only doubled first-launch I/O;
+                // private staging file here only doubled first-launch I/O;
                 // the destination is still fully verified after the move.
                 if (!Files.isRegularFile(stage, LinkOption.NOFOLLOW_LINKS)
                         || Files.size(stage) != entry.bytes) {

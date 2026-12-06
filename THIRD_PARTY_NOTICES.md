@@ -2,7 +2,7 @@
 
 The GoSRecomp source code is released under the project [LICENSE](LICENSE). No copyrighted Konami game assets, original Apple Arcade iOS `.ipa` files/executables/metadata, or personal save files are redistributed in this repository or its releases.
 
-Prebuilt release packages (`GoSRecomp-Android-1.0.0-Windows-x64.zip` and `GoSBuilder-Android-1.0.0-arm64.apk`) bundle the third-party runtime and packaging components listed under **Shipped Alongside** below so end users can convert their own iOS 1.4.2 `.ipa` locally without installing Unity or the Android SDK/NDK.
+Prebuilt release packages (`GoSRecomp-Android-1.1.2-Windows-x64.zip` and `GoSBuilder-Android-1.1.2-arm64.apk`) bundle the third-party runtime and packaging components listed under **Shipped Alongside** below so end users can convert their own iOS 1.4.2 `.ipa` locally without installing Unity or the Android SDK/NDK.
 
 ## 1. Upstream Foundation
 
@@ -24,9 +24,9 @@ Prebuilt release packages (`GoSRecomp-Android-1.0.0-Windows-x64.zip` and `GoSBui
 | :--- | :--- | :--- |
 | Unity `2020.3.30f1` Android Player runtime (`libunity.so`, `libmain.so`, `classes.jar` compiled into `classes.dex`, `unity default resources`, `MonoBleedingEdge/etc/mono`) | `providers/runtime/android-runtime.zip` / `assets/runtime/android-runtime.zip` | Unity Technologies' terms |
 | Android SDK Build-Tools (`aapt2`, `zipalign`, `apksigner`) & Platform-Tools (`adb`) | `providers/tools/` | Android SDK / Apache License 2.0 |
-| Android `apksig` (`com.android.tools.build:apksig`) & AndroidX Core | `GoSBuilder-Android-1.0.0-arm64.apk` | Apache License 2.0 |
+| Android `apksig` (`com.android.tools.build:apksig`) & AndroidX Core | `GoSBuilder-Android-1.1.2-arm64.apk` | Apache License 2.0 |
 | OpenJDK JRE (`java`, `keytool`) | `providers/tools/jre/` | GPL v2 with Classpath Exception |
-| CPython `3.12`, Tcl/Tk (`8.6.15`), `tkinterdnd2` / TkDND (`2.10.3`), PyInstaller, Chaquopy (`17.2.0`), `UnityPy`, `tpk_ar`, `lz4`, `Pillow`, `attrs`, `fsspec` | `GoSSetup.exe`, `gos_builder.exe`, `GoSBuilder-Android-1.0.0-arm64.apk` | Respective OSS licenses (PSF, Tcl/Tk, GPLv2 w/ Bootloader Exception, MIT, BSD-3, Apache 2.0) |
+| CPython `3.12`, Tcl/Tk (`8.6.15`), `tkinterdnd2` / TkDND (`2.10.3`), PyInstaller, Chaquopy (`17.2.0`), `UnityPy`, `tpk_ar`, `lz4`, `Pillow`, `attrs`, `fsspec` | `GoSSetup.exe`, `gos_builder.exe`, `GoSBuilder-Android-1.1.2-arm64.apk` | Respective OSS licenses (PSF, Tcl/Tk, GPLv2 w/ Bootloader Exception, MIT, BSD-3, Apache 2.0) |
 
 ## 4. Build-Time Tooling Only
 

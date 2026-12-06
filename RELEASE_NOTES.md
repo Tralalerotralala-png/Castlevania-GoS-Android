@@ -1,6 +1,14 @@
-# Castlevania: Grimoire of Souls (Android ARM64) — v1.1.2 Release Notes
+# Castlevania: Grimoire of Souls (Android ARM64) — v1.1.3 Release Notes
 
-## What's new in `v1.1.2`
+## What's new in `v1.1.3`
+
+* **Fixed `"No provider data."` in `GoSSetup.exe` ([#13](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/13)):** Fixed a `profile_id` mismatch (`"ios-1.4.2-build101"` vs `"ios-1.4.2"`) in the `v1.1.2` provider manifest (`providers/default.json`) that caused `GoSSetup.exe` to report `"This provider cannot rebuild Android from the supported original iOS game image"` / `build_available: False`.
+* **Fixed Controller D-Pad Menu Navigation:** Mirrored D-pad directions onto `m_flags_default` (`kFlagsDefault`) in addition to `m_flags` inside `gsJoystick$$NewInputDevices`, fixing menus that poll `GetKeyDownDefaultKeyMap` for D-pad movement.
+* **Smaller Runtime & Lower APK Overhead (~89 MiB Saved):** Stripped non-dynamic symbol/string tables (`--strip-unneeded`) from `libil2cpp.so` (`543.6 MB` -> `450.1 MB`) while keeping 16 KiB ELF segment alignment and `.dynsym` exports (`il2cpp_init`) intact for faster transfers and lower disk/mmap footprint on entry-level devices.
+
+---
+
+## `v1.1.2` controller support & fast-launch release
 
 * **Controller Support Now Working (Button Labels, Mapping & Remapping):**
   * Fixed blank button icons on **Gamepad Info** via 4x supersampled Android vector stroke glyphs (`libSymbolImageBundleWrapper.so`) and `IsJoystickSymbolImageEnabled` override.
@@ -27,15 +35,15 @@ The startup-video codec issue and Bluetooth headphone BGM routing remain device-
 
 ## How to use this release
 
-### Windows PC (`GoSRecomp-Android-1.1.2-Windows-x64.zip`)
-1. Download **`GoSRecomp-Android-1.1.2-Windows-x64.zip`** below and extract the entire archive into a new, empty folder on your Windows 10/11 PC (keep `GoSSetup.exe` and `providers/` together).
+### Windows PC (`GoSRecomp-Android-1.1.3-Windows-x64.zip`)
+1. Download **`GoSRecomp-Android-1.1.3-Windows-x64.zip`** below and extract the entire archive into a new, empty folder on your Windows 10/11 PC (keep `GoSSetup.exe` and `providers/` together).
 2. Open **`GoSSetup.exe`** (wait a few seconds for startup).
 3. Drag and drop your own unmodified **iOS 1.4.2** `.ipa` onto the window and click **Check game file** to verify it locally on your PC.
 4. Click **Prepare Android APK** and wait a few minutes while it converts your game files and builds/signs **`GoSRecomp.apk`**. This refresh emits `1.4.2-recompv2`; future updates increment only the final release digit (`v3`, `v4`, and so on).
 5. Transfer **`GoSRecomp.apk`** to your Android 8.0+ ARM64 phone or use **Refresh** → **Install** in `GoSSetup.exe` over USB.
 
-### Directly on Android — No PC Needed (`GoSBuilder-Android-1.1.1-arm64.apk`)
-1. Download and install **`GoSBuilder-Android-1.1.1-arm64.apk`** on your Android 8.0+ ARM64 phone (~5 GB free space recommended during conversion).
+### Directly on Android — No PC Needed (`GoSBuilder-Android-1.1.3-arm64.apk`)
+1. Download and install **`GoSBuilder-Android-1.1.3-arm64.apk`** on your Android 8.0+ ARM64 phone (~5 GB free space recommended during conversion).
 2. Open **GoSRecomp Builder**, select your unmodified **iOS 1.4.2** `.ipa`, tap **Build GoSRecomp.apk**, and tap **Install GoSRecomp.apk** when finished.
 
 ---

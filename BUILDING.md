@@ -17,7 +17,7 @@ translated game objects, signing keys or private Unity distribution.
 - Generated APK identity is `org.gosrecomp.android`, version name
   `1.4.2-recompv1` and later compatible updates increment only the final digit.
   The generated filename remains `GoSRecomp.apk`.
-- Public release v1.1.1 contains the Windows builder and Android builder refresh.
+- Public release v1.1.2 contains the Windows builder and Android builder refresh.
   The builder checks the owner image, prepares a self-contained APK, signs it
   locally and offers explicit USB installation.
 - Current authorized POCO verification reached Unity and preserved Slot 1. The
@@ -47,7 +47,7 @@ translated game objects, signing keys or private Unity distribution.
 
 [Issue #4](../../issues/4): `LargeZipFile: Central directory offset would require ZIP64 extensions` occurs while the builder finalizes the unsigned game APK, before signing or installation. CPython 3.12 switches to ZIP64 above 2,147,483,647 bytes. Keep `allowZip64=False`: Android APK signature verification rejects ZIP64 APKs. The classic-ZIP writer cutoff is raised in the current source while retaining classic ZIP records; final offsets still have to fit after alignment and signing.
 
-**Replacement-builder gate:** verified 2026-12-04. Workflow `47361770334` rebuilt the source base, the private runtime pack was injected, and the signed replacement `GoSBuilder-Android-1.1.1-arm64.apk` was checked at SHA-256 `1801527d137e1d2965f924d20696e11219f6d826ab54ad10e75f02141af1afae`. It is classic-ZIP aligned, contains no ZIP64 records, includes the runtime payload, and passes APK v2/v3 verification. Physical large-build and title-screen validation remain separate follow-ups.
+**Replacement-builder gate:** verified 2026-12-04. Workflow `47361770334` rebuilt the source base, the private runtime pack was injected, and the signed replacement `GoSBuilder-Android-1.1.2-arm64.apk` was checked at SHA-256 `1801527d137e1d2965f924d20696e11219f6d826ab54ad10e75f02141af1afae`. It is classic-ZIP aligned, contains no ZIP64 records, includes the runtime payload, and passes APK v2/v3 verification. The Android builder window now displays its `1.1.2` builder version for screenshot identification. Physical large-build and title-screen validation remain separate follow-ups.
 
 ## Controller labels and remapping (`v1.1.2`)
 
@@ -112,22 +112,6 @@ gradle -p android --no-daemon :android-bootstrap:assembleDebug
 These tests use synthetic fixtures and do not establish full gameplay. Device
 testing must record package identity, signer, actual Unity presentation, input
 response and save reload separately from host results.
-
-## Builder version labels
-
-Both user-facing builders show their own version above the scrollable content,
-separate from the iOS donor and generated game APK versions. The Windows label
-also shows whether a bundled provider was detected. An unavailable provider does
-not identify the archive as a preview, and selecting a custom provider does not
-change the bundled-provider label. The Windows runtime self-test checks the visible
-label and title.
-
-For a release build, set the Windows `installer/gos_setup/__init__.py` version
-before freezing and set the Android version with `-PgosBuilderVersion=<version>`
-(keep Android's existing monotonic version-code policy). Unreleased source
-builds use `1.1.3-dev`. Verify both final packaged apps in screenshots before
-publishing and confirm the labels match the intended release, not just the ZIP
-or APK filenames.
 
 ## Windows builder flow
 

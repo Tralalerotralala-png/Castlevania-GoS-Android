@@ -8,7 +8,7 @@ No game assets, original iOS executables, save files, or signing keys are includ
 
 ## Portable Windows app
 
-Extract `GoSSetup-Windows-x64-preview.zip`, then open **GoSSetup.exe**. It is one self-contained executable with Python, Tk and native drag-and-drop included; users do not install Python or keep a companion runtime directory. Startup can take a few seconds while the executable prepares its temporary runtime.
+Extract `GoSSetup-Windows-x64-preview.zip`, then open **GoSSetup.exe**. It is one self-contained executable with Python, Tk and native drag-and-drop included; users do not install Python or keep a companion runtime directory. The client area and OS title bar both show **BUILDER VERSION 1.1.2** so support screenshots identify the exact builder. Startup can take a few seconds while the executable prepares its temporary runtime.
 
 The preview ZIP has only four files: `GoSSetup.exe`, a short `README.txt`, complete `THIRD_PARTY_NOTICES.txt`, and `BUILD_INFO.json` with source/dependency provenance and file hashes. Keep the notices with redistributed copies. A separate `.sha256` file verifies the complete download. The build metadata explicitly records that the game builder and donor-to-APK verification are not included.
 

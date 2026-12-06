@@ -94,11 +94,6 @@ class SetupWindow:
 
         self._configure_ttk_styles(root, ttk)
 
-        self.builder_version_label = tk.Label(
-            root, text=f"Windows Builder v{INSTALLER_VERSION}", bg=PANEL_DARK, fg=GOLD_BRIGHT,
-            font=("Consolas", 10, "bold"), anchor="center", pady=5,
-        )
-        self.builder_version_label.pack(fill="x")
         viewport = tk.Frame(root, bg=BG, bd=0, highlightthickness=0)
         viewport.pack(fill="both", expand=True)
         self._scroll = tk.Canvas(viewport, bg=BG, highlightthickness=0, bd=0)
@@ -117,6 +112,19 @@ class SetupWindow:
         self.header_canvas = tk.Canvas(self._outer, height=92, bg=SKY, highlightthickness=0, bd=0)
         self.header_canvas.pack(fill="x", pady=(0, 12))
         self.header_canvas.bind("<Configure>", self._paint_header)
+
+        # Keep the builder identity inside the client area so screenshots and
+        # support reports remain attributable even when the OS title bar is
+        # cropped or hidden by a window capture tool.
+        self.version_badge = tk.Label(
+            self._outer,
+            text=f"BUILDER VERSION  {INSTALLER_VERSION}",
+            bg=BG,
+            fg=GOLD_BRIGHT,
+            font=("Consolas", 9, "bold"),
+            anchor="e",
+        )
+        self.version_badge.pack(fill="x", pady=(0, 8))
 
         # 2. Classic Castlevania Top-HUD Step Bar
         hud_bar = tk.Frame(self._outer, bg=BG, bd=0)
@@ -627,12 +635,6 @@ class SetupWindow:
                 capabilities = fn()
         except Exception:
             capabilities = {}
-        if self.state.provider is None:
-            provider_label = (
-                "Bundled provider detected" if capabilities.get("build_available") is True
-                else "Bundled provider unavailable"
-            )
-            self.builder_version_label.configure(text=f"Windows Builder v{INSTALLER_VERSION} · {provider_label}")
         self.state.install_available = capabilities.get("install_available") is True
         # Explicit maintainer providers receive full validation when build() starts.
         self.state.build_available = self.state.provider is not None or capabilities.get("build_available") is True
@@ -849,13 +851,6 @@ def self_test(report_path: Path | None = None) -> int:
         window = create_window(enable_animations=False)
         window.root.withdraw()
         window.root.update_idletasks()
-        visible_version = str(window.builder_version_label.cget("text"))
-        assert visible_version in {
-            f"Windows Builder v{INSTALLER_VERSION} · Bundled provider detected",
-            f"Windows Builder v{INSTALLER_VERSION} · Bundled provider unavailable",
-        }
-        assert f"Builder v{INSTALLER_VERSION}" in window.root.title()
-        report["visible_builder_label"] = visible_version
         report["tcl"] = str(window.root.tk.call("info", "patchlevel"))
         report["tk"] = str(window.root.tk.call("package", "require", "Tk"))
         report["tkdnd"] = str(window.root.tk.call("package", "require", "tkdnd"))

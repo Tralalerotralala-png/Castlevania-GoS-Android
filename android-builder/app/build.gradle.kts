@@ -11,8 +11,8 @@ android {
         applicationId = "org.gosrecomp.builder"
         minSdk = 26
         targetSdk = 34
-        versionCode = 101
-        versionName = providers.gradleProperty("gosBuilderVersion").getOrElse("1.1.3-dev")
+        versionCode = 112
+        versionName = "1.1.2"
 
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -22,6 +22,12 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    // MainActivity uses the Gradle versionName for the in-window builder badge.
+    // AGP 8 no longer enables generated BuildConfig fields implicitly.
+    buildFeatures {
+        buildConfig = true
     }
 
     androidResources {
