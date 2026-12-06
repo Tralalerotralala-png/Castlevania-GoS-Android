@@ -38,6 +38,10 @@ translated game objects, signing keys or private Unity distribution.
   conversion at six workers, reducing memory pressure and thermal throttling on
   two- and four-core phones while retaining the existing content-addressed
   cache.
+- APK packaging keeps only the small `Movie/AppleLogo/` startup family in the
+  direct asset namespace. All campaign movies remain in the indexed external
+  payload, eliminating the previous full-movie duplication while preserving
+  startup-video resolution.
 
 ## Large APK packaging (Android builder)
 

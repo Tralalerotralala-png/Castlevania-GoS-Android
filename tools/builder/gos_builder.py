@@ -54,6 +54,7 @@ CORE_SHADER_RELS = {
     "sharedassets1.assets",
     "Resources/unity_builtin_extra",
 }
+STARTUP_MOVIE_PREFIX = "Movie/AppleLogo/"
 
 
 def _sha256_file(path: Path) -> str:
@@ -688,11 +689,12 @@ def build_apk(req: dict, provider_dir: Path, progress_path: Path | None) -> Path
                     if not mp.is_file():
                         continue
                     rel_movie = "Movie/" + mp.relative_to(movie_dir).as_posix()
-                    # Unity's startup VideoPlayer resolves streaming movies before
-                    # the external payload cache is mounted. Keep every movie in
-                    # the direct APK asset namespace as well as the verified
-                    # post-launch payload namespace.
-                    zout.write(mp, "assets/" + rel_movie, compress_type=zipfile.ZIP_STORED)
+                    # Only the AppleLogo clips play before the external payload cache is mounted.
+                    # Keep that small startup family direct;
+                    # campaign movies stay in the verified payload once mounted,
+                    # avoiding hundreds of megabytes of duplicate MP4 data.
+                    if rel_movie.startswith(STARTUP_MOVIE_PREFIX):
+                        zout.write(mp, "assets/" + rel_movie, compress_type=zipfile.ZIP_STORED)
                     info = zipfile.ZipInfo("assets/gos-payload/" + rel_movie)
                     info.compress_type = zipfile.ZIP_STORED
                     h = hashlib.sha256()

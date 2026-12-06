@@ -47,6 +47,7 @@ class BuilderPipelineTests(unittest.TestCase):
         for path in (WIN_BUILDER, ANDROID_PY / "gos_android_ondevice.py"):
             source = path.read_text(encoding="utf-8")
             self.assertIn('"assets/" + rel_movie', source)
+            self.assertIn('rel_movie.startswith(STARTUP_MOVIE_PREFIX)', source)
             self.assertIn("external payload cache is mounted", source)
 
     def test_android_ondevice_self_check_and_zip_alignment(self):
