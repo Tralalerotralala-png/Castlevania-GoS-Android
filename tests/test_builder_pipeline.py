@@ -55,6 +55,10 @@ class BuilderPipelineTests(unittest.TestCase):
             source = path.read_text(encoding="utf-8")
             self.assertIn("def _patch_input_manager_for_android", source)
             self.assertIn('axis["altPositiveButton"] = "joystick button 0"', source)
+            self.assertIn('axis["altNegativeButton"] = "joystick button 7"', source)
+            self.assertIn('axis["altPositiveButton"] = "joystick button 5"', source)
+            self.assertIn('axis["altNegativeButton"] = "joystick button 6"', source)
+            self.assertIn('axis["altPositiveButton"] = "joystick button 4"', source)
             self.assertIn('obj.type.name == "InputManager"', source)
 
     def test_submit_alias_preserves_keyboard_binding(self):
@@ -66,11 +70,18 @@ class BuilderPipelineTests(unittest.TestCase):
             self.skipTest(f"Optional runtime dependency unavailable: {exc}")
         tree = {"m_Axes": [
             {"m_Name": "Submit", "positiveButton": "return", "altPositiveButton": "enter"},
+            {"m_Name": "Cancel", "positiveButton": "escape", "altPositiveButton": "joystick button 1"},
             {"m_Name": "Horizontal", "positiveButton": "right", "altPositiveButton": "d"},
+            {"m_Name": "Vertical", "negativeButton": "down", "positiveButton": "up"},
         ]}
         self.assertTrue(ondev._patch_input_manager_for_android(tree))
         self.assertEqual(tree["m_Axes"][0]["positiveButton"], "return")
         self.assertEqual(tree["m_Axes"][0]["altPositiveButton"], "joystick button 0")
+        self.assertEqual(tree["m_Axes"][1]["altPositiveButton"], "joystick button 1")
+        self.assertEqual(tree["m_Axes"][2]["altNegativeButton"], "joystick button 7")
+        self.assertEqual(tree["m_Axes"][2]["altPositiveButton"], "joystick button 5")
+        self.assertEqual(tree["m_Axes"][3]["altNegativeButton"], "joystick button 6")
+        self.assertEqual(tree["m_Axes"][3]["altPositiveButton"], "joystick button 4")
         self.assertFalse(ondev._patch_input_manager_for_android(tree))
 
     def test_android_ondevice_self_check_and_zip_alignment(self):

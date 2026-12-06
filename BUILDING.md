@@ -67,7 +67,9 @@ handles button remapping in `outMenuGameSettingControlJoyStickInputCheck::Update
 The Android builder also patches the converted legacy `InputManager`: every
 `Submit*` axis keeps its existing keyboard/iOS binding and gains
 `joystick button 0`, so the controller's bottom face button activates focused
-menus and dialogs as well as gameplay.
+menus and dialogs as well as gameplay. The `Horizontal`/`Vertical` UI axes also
+gain the iOS-equivalent d-pad aliases (`7/5` and `6/4`) so focus can move before
+Submit is pressed.
 The generated C++ remains outside Git with the donor translation, and no donor
 binaries, generated game C++, or private offsets belong in this repository.
 
