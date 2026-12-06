@@ -38,25 +38,27 @@ translated game objects, signing keys or private Unity distribution.
 
 **Replacement-builder gate:** verified 2026-12-04. Workflow `47361770334` rebuilt the source base, the private runtime pack was injected, and the signed replacement `GoSBuilder-Android-1.1.1-arm64.apk` was checked at SHA-256 `1801527d137e1d2965f924d20696e11219f6d826ab54ad10e75f02141af1afae`. It is classic-ZIP aligned, contains no ZIP64 records, includes the runtime payload, and passes APK v2/v3 verification. Physical large-build and title-screen validation remain separate follow-ups.
 
-## Active issue: external controller labels and remapping
+## Controller labels and remapping (`v1.1.2`)
 
 The Android activity bridge forwards `SOURCE_GAMEPAD` and `SOURCE_JOYSTICK`
-key/generic-motion events to Unity. That is necessary but not sufficient: the
-in-game **Gamepad Info** screen still shows blank button labels. The remaining
-failure boundary is the native `gsJoystick` input/remap layer that populates
-the button table and translates standard-pad controls into the game's action
-indices. It is not fixed by another Java dispatch wrapper.
+key/generic-motion events to Unity, and the native iOS 1.4.2 provider runtime
+now pairs `tools/local_checkpoint/ios142_controller.py` with updated
+`libSymbolImageBundleWrapper.so` (4x supersampled vector glyph labels) and
+`libGCControllerBundleWrapper.so` (`_setControllerFamily`).
 
-The public tree now includes an iOS 1.4.2-only symbol validator and private hook
+The public tree keeps only the iOS 1.4.2 symbol validator and private hook
 emitter at `tools/local_checkpoint/ios142_controller.py`. It targets the iOS
 1.4.2 profile only and maps Unity Input System standard controls back to the
-game's trigger table. The generated C++ remains outside Git with the donor
-translation. The provider records the donor internally as
-`ios-1.4.2`; that is an internal profile identifier, not a filename or
-user-facing IPA version. No donor binaries, generated game C++ or private
-offsets belong in this repository. Do not claim controller compatibility until
-a physical pad shows non-empty labels, remapping persists after restart, and
-attack/jump/slide/skill all respond in a disposable save.
+game's trigger table, overrides `mvUiManager::IsJoystickSymbolImageEnabled` to
+`true` on Android, invokes `callbackJoystickConnection(true)` on connect, and
+handles button remapping in `outMenuGameSettingControlJoyStickInputCheck::Update`.
+The generated C++ remains outside Git with the donor translation, and no donor
+binaries, generated game C++, or private offsets belong in this repository.
+
+Physical Android hardware verification (`1.4.2-recompv13`) confirmed **Gamepad
+Info** button labels, live gameplay controls, and button remapping using a
+**Nintendo Switch Pro Controller**; broader third-party controller coverage
+remains ongoing.
 
 ## Source-to-APK boundaries
 
@@ -118,6 +120,10 @@ publishing a complete builder.
    **Prepare Android APK**.
 4. Select an explicitly authorized ADB device and choose **Install** only after
    the APK audit passes. The controller never uninstalls an app or clears data.
+   For reliability and speed on ~2.5 GB APKs, always install via `adb push` to
+   `/data/local/tmp/gosrecomp-install.apk` followed by `adb shell pm install -r`
+   (and `rm -f` cleanup) rather than streamed `adb install -r`, which can hit
+   USB transport resets and stalls on physical devices.
 
 The public source tree contains no game assets or complete private provider.
 Release binaries may contain redistributable build tools and clean-room runtime

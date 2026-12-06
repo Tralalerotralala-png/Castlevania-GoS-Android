@@ -37,7 +37,7 @@ The generated game APK uses the iOS 1.4.2 identity `1.4.2-recompv2` in the curre
 ### Steps
 1. **Download the Windows setup & builder package:**
    - Open the [**Releases**](../../releases) page on GitHub.
-   - Download **`GoSRecomp-Android-1.1.1-Windows-x64-controller.zip`** (do **not** download "Source code" unless you are a developer building from source).
+   - Download **`GoSRecomp-Android-1.1.2-Windows-x64.zip`** (do **not** download "Source code" unless you are a developer building from source).
    - Right-click the `.zip` file â†’ **Extract Allâ€¦** into a new, empty folder on your PC (for example, `C:\GoSSetup`). Keep `GoSSetup.exe` and the `providers` folder together in that extracted folder.
 2. **Open `GoSSetup.exe`:**
    - Double-click **`GoSSetup.exe`** inside that extracted folder.
@@ -67,7 +67,7 @@ The generated game APK uses the iOS 1.4.2 identity `1.4.2-recompv2` in the curre
 The story, hub, quests, in-game store, summons, roster, upgrades, and particle effects run on ARM64 Android hardware. Known items still being tracked:
 
 - **Supported `.ipa` variants:** The builder accepts the unmodified original **iOS 1.4.2** `.ipa` (`f331e11e...`) and the compatible offline-patched variant (`7405318f...`). Both must contain the pinned iOS 1.4.2 metadata and assets. No other donor identities are accepted.
-- **Controller mapping & remapping ([#2](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/2)):** Officially tested and working on Android ARM64 hardware (`1.4.2-recompv13` runtime refresh) — **Gamepad Info** button glyph labels, gameplay controls, Xbox/PlayStation/Nintendo layouts, and button remapping all work alongside the Android Unity activity bridge. *(Dual-screen DS-style custom map/bestiary features remain out of scope.)*
+- **Controller mapping & remapping ([#2](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/2)):** Now included and working in **`v1.1.2`** — **Gamepad Info** renders crisp button glyph labels instead of blank boxes, Xbox/PlayStation/Nintendo layouts switch dynamically, D-pad/stick inputs work in menus and gameplay, and button remapping works. *(So far only tested on physical Android hardware with a single **Nintendo Switch Pro Controller**; not yet tested across a wide range of third-party controllers. Dual-screen DS-style custom map/bestiary features remain out of scope.)*
 - **Startup video playback:** Startup movies are now emitted into both the direct APK asset namespace and the verified external payload namespace. Devices that still report the video dialog should include the device model and Android media codec details in an issue.
 - **Bluetooth audio routing:** connecting Bluetooth headphones mid-session can mute background music while sound effects continue playing. Workaround: connect Bluetooth headphones before launching the game.
 - **Wider device & late-campaign testing:** broader GPU/Android coverage and late-campaign regression checks remain ongoing.

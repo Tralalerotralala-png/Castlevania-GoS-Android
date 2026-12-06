@@ -1,6 +1,17 @@
-# Castlevania: Grimoire of Souls (Android ARM64) — v1.1.1 Release Notes
+# Castlevania: Grimoire of Souls (Android ARM64) — v1.1.2 Release Notes
 
-## v1.1.1 controller and large-APK refresh
+## What's new in `v1.1.2`
+
+* **Controller Support Now Working (Button Labels, Mapping & Remapping):**
+  * Fixed blank button icons on **Gamepad Info** via 4x supersampled Android vector stroke glyphs (`libSymbolImageBundleWrapper.so`) and `IsJoystickSymbolImageEnabled` override.
+  * Wired the native iOS 1.4.2 `gsJoystick` controller hooks, `NewInputDevices` (Unity Input System + legacy Android fallback + D-pad mirroring + connect callback), `IsTrigger`, dynamic Xbox/PlayStation/Nintendo layout detection (`_setControllerFamily`), and live button remapping (`outMenuGameSettingControlJoyStickInputCheck::Update`).
+  * **Testing note:** Officially tested on physical Android ARM64 hardware (`1.4.2-recompv13`) with a **Nintendo Switch Pro Controller** — crisp button icons, gameplay controls, and remapping all work. It has **not yet been tested across a wide range of controllers** (Xbox, DualSense, 8BitDo, Backbone, etc.); if your controller has unmapped buttons or quirks, please open/re-open an issue with your controller model, connection type (USB/Bluetooth), and Android device details.
+* **More Reliable USB APK Installation (`GoSSetup.exe`):** Switched ADB installation from streamed `adb install -r` to `adb push` + `adb shell pm install -r` (with temp cleanup), avoiding USB transport resets and slow stalls on ~2.5 GB APKs while still retaining all existing saves and app data.
+* **Faster Subsequent Launches:** Android `BootstrapActivity` records `gos-payload.stamp` after verified payload extraction so subsequent launches with unchanged metadata skip redundant per-file hashing while still verifying missing files.
+
+---
+
+## `v1.1.1` controller and large-APK refresh
 
 * **Controller input:** The bundled Unity activity forwards standard Android `SOURCE_GAMEPAD`/`SOURCE_JOYSTICK` key and generic-motion events to Unity. The refreshed iOS 1.4.2 runtime reaches `UnityPlayerActivity`, but its native `gsJoystick` action/remap table is still missing, so **Gamepad Info** can show blank labels. Controller compatibility is not claimed until that native provider hook is verified on a physical pad.
 * **Large APK delivery:** The replacement Android builder is rebuilt from the current source, includes the runtime pack, retains classic ZIP records above the old cutoff, and passes alignment plus APK v2/v3 verification. SHA-256: `1801527d137e1d2965f924d20696e11219f6d826ab54ad10e75f02141af1afae`. Physical large-build/title-screen coverage remains a separate follow-up.
@@ -17,8 +28,8 @@ The startup-video codec issue and Bluetooth headphone BGM routing remain device-
 
 ## How to use this release
 
-### Windows PC (`GoSRecomp-Android-1.1.1-Windows-x64-controller.zip`)
-1. Download **`GoSRecomp-Android-1.1.1-Windows-x64-controller.zip`** below and extract the entire archive into a new, empty folder on your Windows 10/11 PC (keep `GoSSetup.exe` and `providers/` together).
+### Windows PC (`GoSRecomp-Android-1.1.2-Windows-x64.zip`)
+1. Download **`GoSRecomp-Android-1.1.2-Windows-x64.zip`** below and extract the entire archive into a new, empty folder on your Windows 10/11 PC (keep `GoSSetup.exe` and `providers/` together).
 2. Open **`GoSSetup.exe`** (wait a few seconds for startup).
 3. Drag and drop your own unmodified **iOS 1.4.2** `.ipa` onto the window and click **Check game file** to verify it locally on your PC.
 4. Click **Prepare Android APK** and wait a few minutes while it converts your game files and builds/signs **`GoSRecomp.apk`**. This refresh emits `1.4.2-recompv2`; future updates increment only the final release digit (`v3`, `v4`, and so on).

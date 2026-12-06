@@ -60,9 +60,9 @@ python tools/local_checkpoint/ios142_controller.py C:\path\to\script.json --emit
 
 ### Verification status
 
-Controller support is **officially tested and working** on physical Android ARM64 hardware (`1.4.2-recompv13`):
+Controller support is **officially tested and working** on physical Android ARM64 hardware (`1.4.2-recompv13`) with a **Nintendo Switch Pro Controller**:
 
-- Physical Android hardware verification (`1.4.2-recompv13`): crisp button glyph labels in **Gamepad Info**, responsive live gameplay inputs, and functional button remapping.
+- Physical Android hardware verification (`1.4.2-recompv13`, Nintendo Switch Pro Controller): crisp button glyph labels in **Gamepad Info**, responsive live gameplay inputs, and functional button remapping. *(Broader testing across Xbox, DualSense, 8BitDo, and other third-party controllers has not yet been performed.)*
 - Standalone Android native plugin probe (BlueStacks Pie64 `x86_64` probe): distinct non-blank glyph hashes (`A`, `B`, `X`, `Y`, `LB`, `LT`, `L` stick, `L3`) and Xbox / PlayStation / Nintendo family switching in `libSymbolImageBundleWrapper.so` / `libGCControllerBundleWrapper.so`.
 - ARM64 `libil2cpp.so` relink (16 KiB ELF segment alignment, zero undefined symbols) and BlueStacks Pie64 boot/Home/Menu verification with preserved saves and zero crashes.
 - Automated unit tests (`tests/test_ios142_controller.py`, `tests/test_builder_pipeline.py`, `installer/tests`).
