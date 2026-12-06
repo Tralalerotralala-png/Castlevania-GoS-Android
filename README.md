@@ -1,4 +1,4 @@
-# Castlevania: Grimoire of Souls â€” Android
+# Castlevania: Grimoire of Souls Android
 
 *Castlevania: Grimoire of Souls* (Apple Arcade, iOS 1.4.2) running natively on Android ARM64 through static recompilation.
 Based on [GoSRecomp by BLSNCVS](https://github.com/BLSNCVS/Castlevania-Grimoire-of-Souls-Recomp), inspired by [Unleashed Recompiled](https://github.com/hedge-dev/UnleashedRecomp).
@@ -76,9 +76,9 @@ The story, hub, quests, in-game store, summons, roster, upgrades, and particle e
 
 ## Developer docs
 
-- [BUILDING.md](BUILDING.md) â€” Android SDK/NDK diagnostic builds, host unit tests, and contributor rules.
-- [installer/README.md](installer/README.md) â€” Technical details on how `GoSSetup.exe` is built and audited.
-- [RELEASE_NOTES.md](RELEASE_NOTES.md) â€” current release changelog and supported iOS 1.4.2 file details.
+- [BUILDING.md](BUILDING.md) Android SDK/NDK diagnostic builds, host unit tests, and contributor rules.
+- [installer/README.md](installer/README.md) Technical details on how `GoSSetup.exe` is built and audited.
+- [RELEASE_NOTES.md](RELEASE_NOTES.md) current release changelog and supported iOS 1.4.2 file details.
 
 ## Reporting bugs
 
