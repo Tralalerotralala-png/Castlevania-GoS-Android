@@ -2,6 +2,7 @@ package org.gosrecomp.builder;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.res.AssetFileDescriptor;
 import android.database.Cursor;
 import android.graphics.Color;
@@ -167,7 +168,34 @@ public class MainActivity extends Activity {
         note.setPadding(0, dp(18), 0, 0);
         root.addView(note);
 
-        setContentView(scroll);
+        LinearLayout screen = new LinearLayout(this);
+        screen.setOrientation(LinearLayout.VERTICAL);
+        screen.setBackgroundColor(bg);
+
+        TextView builderVersion = new TextView(this);
+        builderVersion.setText(builderVersionLabel());
+        builderVersion.setTextColor(gold);
+        builderVersion.setTextSize(13);
+        builderVersion.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        builderVersion.setGravity(Gravity.CENTER);
+        builderVersion.setPadding(dp(12), dp(8), dp(12), dp(8));
+        screen.addView(builderVersion, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        screen.addView(scroll, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        setContentView(screen);
+    }
+
+    private String builderVersionLabel() {
+        try {
+            String version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            if (version != null && !version.trim().isEmpty()) {
+                return "Android Builder v" + version;
+            }
+        } catch (PackageManager.NameNotFoundException ignored) {
+            // Never substitute the donor version or guess from the APK filename.
+        }
+        return "Android Builder version unavailable";
     }
 
     private Button makeButton(String label, int bg, int fg) {

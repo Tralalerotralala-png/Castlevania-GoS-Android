@@ -75,7 +75,7 @@ class SetupWindow:
         self._drop_hover = False
         self._drop_drag = False
 
-        root.title("GoSRecomp · Android Setup")
+        root.title(f"GoSRecomp · Android Setup · Builder v{INSTALLER_VERSION}")
         root.configure(bg=BG)
         root.protocol("WM_DELETE_WINDOW", self.close)
         root.bind("<Destroy>", self._on_destroy, add="+")
@@ -94,6 +94,11 @@ class SetupWindow:
 
         self._configure_ttk_styles(root, ttk)
 
+        self.builder_version_label = tk.Label(
+            root, text=f"Windows Builder v{INSTALLER_VERSION}", bg=PANEL_DARK, fg=GOLD_BRIGHT,
+            font=("Consolas", 10, "bold"), anchor="center", pady=5,
+        )
+        self.builder_version_label.pack(fill="x")
         viewport = tk.Frame(root, bg=BG, bd=0, highlightthickness=0)
         viewport.pack(fill="both", expand=True)
         self._scroll = tk.Canvas(viewport, bg=BG, highlightthickness=0, bd=0)
@@ -622,6 +627,12 @@ class SetupWindow:
                 capabilities = fn()
         except Exception:
             capabilities = {}
+        if self.state.provider is None:
+            provider_label = (
+                "Bundled provider ready" if capabilities.get("build_available") is True
+                else "Preview / no bundled provider"
+            )
+            self.builder_version_label.configure(text=f"Windows Builder v{INSTALLER_VERSION} · {provider_label}")
         self.state.install_available = capabilities.get("install_available") is True
         # Explicit maintainer providers receive full validation when build() starts.
         self.state.build_available = self.state.provider is not None or capabilities.get("build_available") is True
@@ -838,6 +849,10 @@ def self_test(report_path: Path | None = None) -> int:
         window = create_window(enable_animations=False)
         window.root.withdraw()
         window.root.update_idletasks()
+        visible_version = str(window.builder_version_label.cget("text"))
+        assert visible_version.startswith(f"Windows Builder v{INSTALLER_VERSION} · ")
+        assert f"Builder v{INSTALLER_VERSION}" in window.root.title()
+        report["visible_builder_label"] = visible_version
         report["tcl"] = str(window.root.tk.call("info", "patchlevel"))
         report["tk"] = str(window.root.tk.call("package", "require", "Tk"))
         report["tkdnd"] = str(window.root.tk.call("package", "require", "tkdnd"))

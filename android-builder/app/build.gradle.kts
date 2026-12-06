@@ -12,7 +12,7 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = 101
-        versionName = "1.0.1"
+        versionName = providers.gradleProperty("gosBuilderVersion").getOrElse("1.1.3-dev")
 
         ndk {
             abiFilters += listOf("arm64-v8a")

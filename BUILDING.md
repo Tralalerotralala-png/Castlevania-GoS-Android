@@ -94,6 +94,21 @@ These tests use synthetic fixtures and do not establish full gameplay. Device
 testing must record package identity, signer, actual Unity presentation, input
 response and save reload separately from host results.
 
+## Builder version labels
+
+Both user-facing builders show their own version above the scrollable content,
+separate from the iOS donor and generated game APK versions. The Windows label
+also shows whether the bundled provider is ready; manually selecting a provider
+does not relabel a preview. The Windows runtime self-test checks the visible
+label and title.
+
+For a release build, set the Windows `installer/gos_setup/__init__.py` version
+before freezing and set the Android version with `-PgosBuilderVersion=<version>`
+(keep Android's existing monotonic version-code policy). Unreleased source
+builds use `1.1.3-dev`. Verify both final packaged apps in screenshots before
+publishing and confirm the labels match the intended release, not just the ZIP
+or APK filenames.
+
 ## Windows builder flow
 
 ### Portable-package boundary (release safety)
