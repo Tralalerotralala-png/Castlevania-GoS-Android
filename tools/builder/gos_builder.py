@@ -584,6 +584,12 @@ def _build_base_resources(
 
 def _should_store(arcname: str) -> bool:
     low = arcname.lower()
+    if low.startswith("assets/bin/data/"):
+        # Unity seeks within serialized files when loading individual objects.
+        name = low.rsplit("/", 1)[-1]
+        if (name.endswith(".assets") or name in {"globalgamemanagers", "unity_builtin_extra"}
+                or (name.startswith("level") and name[5:].isdigit())):
+            return True
     return low.endswith(STORED_EXTS) or os.path.basename(arcname) in STORED_NAMES
 
 
@@ -716,7 +722,7 @@ def build_apk(req: dict, provider_dir: Path, progress_path: Path | None) -> Path
             zout.writestr(
                 "assets/bin/Data/unity default resources",
                 zrt.read("unity_default_resources"),
-                compress_type=zipfile.ZIP_DEFLATED,
+                compress_type=zipfile.ZIP_STORED,
             )
 
             for info in zrt.infolist():

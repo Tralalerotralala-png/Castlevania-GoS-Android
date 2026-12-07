@@ -25,6 +25,15 @@ def _load_module(name: str, path: Path):
 
 
 class BuilderPipelineTests(unittest.TestCase):
+    def test_runtime_serialized_files_use_seekable_zip_entries(self):
+        for path in (WIN_BUILDER, ANDROID_PY / "gos_android_ondevice.py"):
+            module = _load_module(path.stem + "_storage", path)
+            for name in ("resources.assets", "globalgamemanagers", "level0", "level12",
+                         "Resources/unity_builtin_extra", "sharedassets3.assets"):
+                self.assertTrue(module._should_store("assets/bin/Data/" + name), name)
+            self.assertFalse(module._should_store("assets/gos-payload/other.assets"))
+            self.assertFalse(module._should_store("assets/bin/Data/level.config"))
+
     def test_ios142_accepts_original_and_offline_framework_hashes(self):
         """Keep the on-device donor gate aligned with the desktop policy."""
         if str(ANDROID_PY) not in sys.path:

@@ -561,6 +561,12 @@ def _donor_icon_png(app_dir: Path) -> bytes | None:
 
 def _should_store(arcname: str) -> bool:
     low = arcname.lower()
+    if low.startswith("assets/bin/data/"):
+        # Unity seeks within serialized files when loading individual objects.
+        name = low.rsplit("/", 1)[-1]
+        if (name.endswith(".assets") or name in {"globalgamemanagers", "unity_builtin_extra"}
+                or (name.startswith("level") and name[5:].isdigit())):
+            return True
     return low.endswith(STORED_EXTS) or os.path.basename(arcname) in STORED_NAMES
 
 
@@ -688,9 +694,8 @@ def build_from_ipa(
 
             zout.writestr("classes.dex", zrt.read("classes.dex"), compress_type=zipfile.ZIP_DEFLATED)
             zout.writestr(
-                "assets/bin/Data/unity default resources",
+                _aligned_zipinfo(zout, "assets/bin/Data/unity default resources", align=4),
                 zrt.read("unity_default_resources"),
-                compress_type=zipfile.ZIP_DEFLATED,
             )
 
             for info in zrt.infolist():
@@ -708,7 +713,8 @@ def build_from_ipa(
                 rel = p.relative_to(data_out).as_posix()
                 arc = "assets/bin/Data/" + rel
                 if _should_store(arc):
-                    zout.writestr(_aligned_zipinfo(zout, arc, align=4), p.read_bytes())
+                    with p.open("rb") as source, zout.open(_aligned_zipinfo(zout, arc, align=4), "w") as target:
+                        shutil.copyfileobj(source, target, 1024 * 1024)
                 else:
                     zout.write(p, arc, compress_type=zipfile.ZIP_DEFLATED)
 
