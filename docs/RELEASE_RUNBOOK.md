@@ -1,0 +1,65 @@
+# Maintainer Release & Builder Runbook
+
+> **Rule #1 — Reuse working builders incrementally.**
+> Once `GoSSetup.exe`, `gos_builder.exe`, `android-runtime.zip`, and `GoSBuilder-Android-*.apk` have been built cleanly, do **not** rebuild them from scratch when only a manifest, a Python script, or a single binary changed.
+
+This runbook documents the incremental patch paths and **blocking** pre-release verification gates established after Issues `#13`, `#14`, and `#15`.
+
+---
+
+## 1. Incremental Update Paths (Do Not Rebuild from the Ground Up)
+
+| What Changed | Minimal Update Path (Fast & Reproducible) | What Stays Untouched |
+| :--- | :--- | :--- |
+| Windows provider config (`providers/default.json`) | Edit `providers/default.json`, update `BUILD_INFO.json` (`bytes` / `sha256` for modified files), re-zip stage folder into `GoSRecomp-Android-<ver>-Windows-x64.zip`, write `.sha256`. Also update the generator script if kept out of repo. | `GoSSetup.exe`, `gos_builder.exe`, `android-runtime.zip`, `tools/` |
+| Windows builder Python (`tools/builder/gos_builder.py` / `tools/shaders/*.py`) | Rebuild only `gos_builder.exe` with PyInstaller, update `"gos_builder.exe"` hash in `providers/default.json` and `BUILD_INFO.json`, re-zip and write `.sha256`. | `GoSSetup.exe`, `android-runtime.zip`, `tools/` |
+| Android builder Python (`android-builder/app/src/main/python/*.py`) | Compile modified `.py` -> `.pyc` using **Python 3.12** (bytecode magic `cb0d0d0a`, `optimize=0`), replace `.pyc` inside `assets/chaquopy/app.imy`, update `app.imy` SHA-1 in `assets/chaquopy/build.json`, preserve entry compression (`app.imy` and `resources.arsc` must stay `ZIP_STORED`), run `zipalign -f -p 4`, sign with `gos-builder-release.p12` (`apksigner.jar`), write `.sha256`. | CI Gradle APK base, Chaquopy `.so` libs, Java classes, `android-runtime.zip` |
+| Android runtime (`libil2cpp.so` / `classes.dex` / `libunity.so`) | Update only the changed entry inside `runtime/android-runtime.zip`, refresh `"runtime/android-runtime.zip"` in `providers/default.json` + `BUILD_INFO.json` (Windows), and inject the updated `assets/runtime-pack/` into `GoSBuilder-Android-<ver>-arm64.apk` before `zipalign` + `apksigner`. | `GoSSetup.exe`, `gos_builder.exe`, Chaquopy `app.imy`, `tools/` |
+
+> **Chaquopy invariant:** Inside `GoSBuilder-Android-*.apk`, `assets/chaquopy/app.imy` contains **only compiled `.pyc` modules**, not `.py` source files on disk. Never assume `Path(__file__).read_bytes()` or sibling `.py` filenames exist on disk inside Python code executed in the Android builder APK — always support `loader.get_data(origin)` / `loader.get_code(...)` / disk-file fallback (as in `_pipeline_fingerprint()`).
+
+---
+
+## 2. Mandatory Pre-Release Verification Gates (Blocking)
+
+Never upload or publish any release asset until **every check below passes on the final packaged artifact**.
+
+### Gate A — Windows Builder Archive (`GoSRecomp-Android-<ver>-Windows-x64.zip`)
+
+Run these checks against a **clean temporary extraction directory** created directly from the final `.zip` (never against the staging directory):
+
+1. **Manifest schema & CLI contract checks (`providers/default.json`):**
+   - `profile_id == "ios-1.4.2"` (prevents `#13`: *"No provider data"*).
+   - `package_id == "org.gosrecomp.android"`.
+   - `command == ["gos_builder.exe", "--request", "{request}", "--result", "{result}"]` (prevents `#14`: missing `--result` flag causing argparse exit code `2`).
+2. **Provider integrity & capability checks (using `installer/gos_setup`):**
+   - `load_provider(tmp / "providers" / "default.json").verify()` passes all `137` inventory files with zero missing or mismatched SHA-256 digests.
+   - `provider.command(Path("req.json"), Path("res.json"))` expands with `--request` and `--result` flags intact.
+   - `SetupController(app_root=tmp).capabilities()` returns `{"build_available": True, "install_available": True, ...}`.
+3. **Executable smoke tests:**
+   - `GoSSetup.exe --self-test` exits `0`.
+   - `providers/gos_builder.exe --request <missing.json> --result <tmp.json>` does **not** exit with argparse code `2` (confirming `--request` and `--result` flags are accepted).
+
+### Gate B — Android On-Device Builder APK (`GoSBuilder-Android-<ver>-arm64.apk`)
+
+Run these checks against the **final signed APK**:
+
+1. **APK signature & packaging checks:**
+   - `apksigner verify --print-certs <apk>` exits `0` (`CN=GoSRecomp Builder`).
+   - `assets/chaquopy/app.imy` and `resources.arsc` use `ZIP_STORED` (`compress_type == 0`).
+   - SHA-1 of `assets/chaquopy/app.imy` matches `"app.imy"` in `assets/chaquopy/build.json`.
+   - Every `.pyc` in `assets/chaquopy/app.imy` matches Python 3.12 magic (`cb0d0d0a`).
+2. **`.pyc`-only execution check (`#15` regression gate):**
+   - Extract `assets/chaquopy/app.imy` to a temp file in an isolated directory with **no `.py` source tree on `sys.path`**.
+   - Run Python 3.12 with `sys.path.insert(0, str(imy_path))` -> `import gos_android_ondevice; fp = gos_android_ondevice._pipeline_fingerprint()` and assert a 64-character hex SHA-256 is returned without `FileNotFoundError`.
+   - Also run the same `_pipeline_fingerprint()` check directly against the source file in `android-builder/app/src/main/python/`.
+
+---
+
+## 3. Release Publishing & PowerShell Rules
+
+* **GitHub CLI multi-line bodies (`gh` in Windows PowerShell 5.1):** Always write release notes and issue comments to a file and pass `--notes-file` / `--body-file`. Do not pass inline multi-line strings to `--comment` or `--notes`.
+* **Checksums:** Regenerate `.sha256` files from the exact final `.zip` / `.apk` before `gh release upload --clobber`, and update the SHA-256 table in the release notes in the same step.
+* **Privacy-safe Git commits:** Commit source and doc updates with:
+  `Tralalerotralala-png <206353371+Tralalerotralala-png@users.noreply.github.com>`.
+* **Device separation:** Local phone ADB installs are for physical verification only; the public Windows installer keeps USB install behind explicit device detection and `adb install -r` without wiping user data.

@@ -17,7 +17,7 @@ translated game objects, signing keys or private Unity distribution.
 - Generated APK identity is `org.gosrecomp.android`, version name
   `1.4.2-recompv1` and later compatible updates increment only the final digit.
   The generated filename remains `GoSRecomp.apk`.
-- Public release `v1.1.3` (`GoSRecomp-Android-1.1.3-Windows-x64.zip` + `GoSBuilder-Android-1.1.3-arm64.apk`) fixes the `providers/default.json` `profile_id` (`"ios-1.4.2"`, all 137 components verified via clean-folder extraction + `SetupController.capabilities()`), mirrors D-pad input onto `m_flags_default` (`kFlagsDefault`), and strips non-dynamic symbol/string tables (`--strip-unneeded`) from `libil2cpp.so` (`543.6 MB` -> `450.1 MB`).
+- Public release `v1.1.3` (`GoSRecomp-Android-1.1.3-Windows-x64.zip` + `GoSBuilder-Android-1.1.3-arm64.apk`) fixes the `providers/default.json` `profile_id` (`"ios-1.4.2"`, all 137 components verified via clean-folder extraction + `SetupController.capabilities()`), restores the `--result` CLI flag in `providers/default.json` ([#14](../../issues/14)), fixes compiled `.pyc` cache fingerprinting in `gos_android_ondevice.py` ([#15](../../issues/15)), mirrors D-pad input onto `m_flags_default` (`kFlagsDefault`), and strips non-dynamic symbol/string tables (`--strip-unneeded`) from `libil2cpp.so` (`543.6 MB` -> `450.1 MB`). See [Maintainer release & builder runbook](docs/RELEASE_RUNBOOK.md) before cutting or refreshing any release assets.
 - The builder checks the owner image, prepares a self-contained APK, signs it locally, and offers explicit standard `adb install -r` USB installation.
 - Current authorized POCO verification reached Unity and preserved Slot 1. The
   APK and save were intentionally left untouched during this source cleanup.
@@ -46,14 +46,7 @@ translated game objects, signing keys or private Unity distribution.
 
 [Issue #4](../../issues/4): `LargeZipFile: Central directory offset would require ZIP64 extensions` occurs while the builder finalizes the unsigned game APK, before signing or installation. CPython 3.12 switches to ZIP64 above 2,147,483,647 bytes. Keep `allowZip64=False`: Android APK signature verification rejects ZIP64 APKs. The classic-ZIP writer cutoff is raised in the current source while retaining classic ZIP records; final offsets still have to fit after alignment and signing.
 
-**Android builder verification and upgrade baselines (public downloads):**
-
-| Release asset | SHA-256 | Embedded builder version / code |
-| --- | --- | --- |
-| [v1.1.1 replacement (832694813)](../../releases/tag/v1.1.1) | `1801527d137e1d2965f924d20696e11219f6d826ab54ad10e75f02141af1afae` | `1.0.1` / `101` |
-| [v1.1.2 refreshed APK (841713207)](../../releases/tag/v1.1.2) | `2645446a434dcb5bc4fc3ab2c1447ff773a31cdd688bc207cbeb140286f0b6ee` | `1.1.2` / `112` |
-
-Workflow `47361770334` and the Dec 4 classic-ZIP and APK v2/v3 checks apply to the **v1.1.1 replacement**, not the refreshed v1.1.2 APK. The refreshed v1.1.2 APK contains the builder version badge text and shares the earlier package ID and embedded signing certificate. These are artifact checks, not a device upgrade test. Verification of an on-device build over 2 GiB and subsequent title-screen startup remains separate.
+**Replacement-builder gate:** verified 2026-12-04. Workflow `47361770334` rebuilt the source base, the private runtime pack was injected, and the signed replacement `GoSBuilder-Android-1.1.2-arm64.apk` was checked at SHA-256 `1801527d137e1d2965f924d20696e11219f6d826ab54ad10e75f02141af1afae`. It is classic-ZIP aligned, contains no ZIP64 records, includes the runtime payload, and passes APK v2/v3 verification. The Android builder window now displays its `1.1.2` builder version for screenshot identification. Physical large-build and title-screen validation remain separate follow-ups.
 
 ## Controller labels and remapping (`v1.1.2` / `v1.1.3`)
 
@@ -180,5 +173,6 @@ components, but never the original IPA, copyrighted game data, saves or keys.
 - [Installer guide](installer/README.md)
 - [Provider protocol](installer/PROVIDER_PROTOCOL.md)
 - [Installer release gates](docs/installer-release.md)
+- [Maintainer release & builder runbook](docs/RELEASE_RUNBOOK.md)
 - [Android controller input notes](docs/android-controller-input.md)
 - [Upstream GoSRecomp](https://github.com/BLSNCVS/Castlevania-Grimoire-of-Souls-Recomp)

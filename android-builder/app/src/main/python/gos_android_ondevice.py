@@ -6,7 +6,9 @@ import base64
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import copy
 import hashlib
+import importlib
 import json
+import marshal
 import os
 from pathlib import Path
 import shutil
@@ -109,12 +111,71 @@ def _sha256_file(path: Path) -> str:
 
 def _pipeline_fingerprint() -> str:
     """Fingerprint every on-device translator input used by the bundle cache."""
-    base = Path(__file__).resolve().parent
-    parts = [Path(__file__).read_bytes()]
-    for name in ("convert_shaders_gles3.py", "convert_shaders.py", "msl2gles3.py", "msl2hlsl.py"):
-        script = base / name
-        if script.is_file():
-            parts.append(script.read_bytes())
+    parts: list[bytes] = []
+    file_attr = globals().get("__file__")
+    base: Path | None = None
+    self_disk_ok = False
+    if isinstance(file_attr, str) and file_attr:
+        try:
+            self_path = Path(file_attr).resolve()
+            if self_path.is_file():
+                parts.append(self_path.read_bytes())
+                self_disk_ok = True
+            base = self_path.parent
+        except OSError:
+            base = None
+
+    targets: list[tuple[str, str | None]] = []
+    if not self_disk_ok:
+        targets.append((__name__, None))
+    targets.extend(
+        (Path(name).stem, name)
+        for name in ("convert_shaders_gles3.py", "convert_shaders.py", "msl2gles3.py", "msl2hlsl.py")
+    )
+
+    for mod_name, filename in targets:
+        if filename is not None and base is not None:
+            try:
+                script = base / filename
+                if script.is_file():
+                    parts.append(script.read_bytes())
+                    continue
+            except OSError:
+                pass
+        mod = sys.modules.get(mod_name)
+        if mod is None:
+            try:
+                mod = importlib.import_module(mod_name)
+            except Exception:
+                continue
+        spec = getattr(mod, "__spec__", None)
+        loader = getattr(spec, "loader", None) if spec is not None else None
+        origin = (getattr(spec, "origin", None) if spec is not None else None) or getattr(mod, "__file__", None)
+        added = False
+        if isinstance(origin, str) and origin:
+            try:
+                origin_path = Path(origin)
+                if origin_path.is_file():
+                    parts.append(origin_path.read_bytes())
+                    added = True
+            except OSError:
+                pass
+        if not added and loader is not None and hasattr(loader, "get_data") and isinstance(origin, str) and origin:
+            try:
+                parts.append(loader.get_data(origin))
+                added = True
+            except Exception:
+                pass
+        if not added and loader is not None and hasattr(loader, "get_code"):
+            try:
+                code = loader.get_code(mod_name)
+                if code is not None:
+                    parts.append(marshal.dumps(code))
+                    added = True
+            except Exception:
+                pass
+        if not added:
+            parts.append(f"{mod_name}:{origin or ''}".encode("utf-8"))
     return hashlib.sha256(b"".join(parts)).hexdigest()
 
 
@@ -296,9 +357,16 @@ def _patch_ggm(src: Path, dst: Path) -> None:
 
 def _patch_boot_config(src: Path, dst: Path) -> None:
     lines = [ln.strip() for ln in src.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
-    for extra in ("androidStartInFullscreen=1", "androidRenderOutsideSafeArea=1"):
-        if extra not in lines:
-            lines.append(extra)
+    existing_keys = {ln.split("=", 1)[0].strip() for ln in lines if "=" in ln}
+    for key, val in (
+        ("gc-max-time-slice", "3"),
+        ("hdr-display-enabled", "0"),
+        ("androidStartInFullscreen", "1"),
+        ("androidRenderOutsideSafeArea", "1"),
+    ):
+        if key not in existing_keys:
+            lines.append(f"{key}={val}")
+            existing_keys.add(key)
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.write_text("\n".join(lines) + "\n", encoding="utf-8")
 

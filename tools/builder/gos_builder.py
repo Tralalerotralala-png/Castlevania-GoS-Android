@@ -256,9 +256,16 @@ def _patch_ggm(src: Path, dst: Path) -> None:
 
 def _patch_boot_config(src: Path, dst: Path) -> None:
     lines = [ln.strip() for ln in src.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
-    for extra in ("androidStartInFullscreen=1", "androidRenderOutsideSafeArea=1"):
-        if extra not in lines:
-            lines.append(extra)
+    existing_keys = {ln.split("=", 1)[0].strip() for ln in lines if "=" in ln}
+    for key, val in (
+        ("gc-max-time-slice", "3"),
+        ("hdr-display-enabled", "0"),
+        ("androidStartInFullscreen", "1"),
+        ("androidRenderOutsideSafeArea", "1"),
+    ):
+        if key not in existing_keys:
+            lines.append(f"{key}={val}")
+            existing_keys.add(key)
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -491,7 +498,20 @@ def _build_base_resources(
     ET.SubElement(root, "uses-sdk", {f"{{{ns}}}minSdkVersion": "26", f"{{{ns}}}targetSdkVersion": "30"})
     ET.SubElement(root, "uses-feature", {f"{{{ns}}}glEsVersion": "0x00030000"})
     ET.SubElement(root, "uses-feature", {f"{{{ns}}}name": "android.hardware.touchscreen", f"{{{ns}}}required": "false"})
+    ET.SubElement(root, "uses-feature", {f"{{{ns}}}name": "android.hardware.touchscreen.multitouch", f"{{{ns}}}required": "false"})
+    ET.SubElement(root, "uses-feature", {f"{{{ns}}}name": "android.hardware.gamepad", f"{{{ns}}}required": "false"})
     ET.SubElement(root, "uses-permission", {f"{{{ns}}}name": "android.permission.INTERNET"})
+    ET.SubElement(
+        root,
+        "supports-screens",
+        {
+            f"{{{ns}}}anyDensity": "true",
+            f"{{{ns}}}smallScreens": "true",
+            f"{{{ns}}}normalScreens": "true",
+            f"{{{ns}}}largeScreens": "true",
+            f"{{{ns}}}xlargeScreens": "true",
+        },
+    )
     app = ET.SubElement(
         root,
         "application",
@@ -499,6 +519,8 @@ def _build_base_resources(
             f"{{{ns}}}label": "Castlevania: Grimoire of Souls",
             f"{{{ns}}}icon": "@mipmap/app_icon",
             f"{{{ns}}}theme": "@style/UnityThemeSelector",
+            f"{{{ns}}}allowBackup": "false",
+            f"{{{ns}}}largeHeap": "true",
             f"{{{ns}}}debuggable": "false",
             f"{{{ns}}}extractNativeLibs": "true",
             f"{{{ns}}}appCategory": "game",
@@ -542,7 +564,9 @@ def _build_base_resources(
     ET.SubElement(unity_act, "meta-data", {f"{{{ns}}}name": "android.notch_support", f"{{{ns}}}value": "true"})
     for k, v in (
         ("unity.splash-mode", "0"),
-        ("unity.splash-enable", "true"),
+        ("unity.splash-enable", "false"),
+        ("unity.launch-fullscreen", "true"),
+        ("unity.render-outside-safearea", "true"),
         ("unity.allow-resizable-window", "false"),
         ("notch.config", "portrait|landscape"),
         ("unity.build-id", str(uuid.uuid5(uuid.NAMESPACE_DNS, f"{package_id}-{profile_id}"))),
