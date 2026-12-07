@@ -46,7 +46,16 @@ translated game objects, signing keys or private Unity distribution.
 
 [Issue #4](../../issues/4): `LargeZipFile: Central directory offset would require ZIP64 extensions` occurs while the builder finalizes the unsigned game APK, before signing or installation. CPython 3.12 switches to ZIP64 above 2,147,483,647 bytes. Keep `allowZip64=False`: Android APK signature verification rejects ZIP64 APKs. The classic-ZIP writer cutoff is raised in the current source while retaining classic ZIP records; final offsets still have to fit after alignment and signing.
 
-**Replacement-builder gate:** verified 2026-12-04. Workflow `47361770334` rebuilt the source base, the private runtime pack was injected, and the signed replacement `GoSBuilder-Android-1.1.2-arm64.apk` was checked at SHA-256 `1801527d137e1d2965f924d20696e11219f6d826ab54ad10e75f02141af1afae`. It is classic-ZIP aligned, contains no ZIP64 records, includes the runtime payload, and passes APK v2/v3 verification. The Android builder window now displays its `1.1.2` builder version for screenshot identification. Physical large-build and title-screen validation remain separate follow-ups.
+**Android builder verification and upgrade baselines (public downloads):**
+
+| Release asset | SHA-256 | Embedded builder version / code |
+| --- | --- | --- |
+| [v1.1.1 replacement (832694813)](../../releases/tag/v1.1.1) | `1801527d137e1d2965f924d20696e11219f6d826ab54ad10e75f02141af1afae` | `1.0.1` / `101` |
+| [v1.1.2 refreshed APK (841713207)](../../releases/tag/v1.1.2) | `2645446a434dcb5bc4fc3ab2c1447ff773a31cdd688bc207cbeb140286f0b6ee` | `1.1.2` / `112` |
+
+Workflow `47361770334` and the Dec 4 classic-ZIP and APK v2/v3 checks apply to the **v1.1.1 replacement**, not the refreshed v1.1.2 APK. The refreshed v1.1.2 APK contains the builder version badge text and shares the earlier package ID and embedded signing certificate. These are artifact checks, not a device upgrade test. Verification of an on-device build over 2 GiB and subsequent title-screen startup remains separate.
+
+**Current v1.1.3 downloads:** Android asset `843636164` embeds `1.0.1` / `101` without the in-window version badge; Windows asset `843636167` shows `1.1.2`. Use the exact archive or APK SHA-256 to identify these downloads in bug reports. The Android asset is not a normal in-place upgrade over builder code `112`. Do not clear builder data or uninstall to work around a downgrade; the builder's locally stored key may be needed to update an existing generated game. These checks do not establish an installed upgrade, full donor build, or gameplay.
 
 ## Controller labels and remapping (`v1.1.2` / `v1.1.3`)
 
