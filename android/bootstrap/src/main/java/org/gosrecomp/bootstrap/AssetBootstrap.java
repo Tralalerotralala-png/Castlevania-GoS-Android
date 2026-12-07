@@ -203,9 +203,14 @@ public final class AssetBootstrap {
 
     static void checkAncestors(Path path) throws IOException {
         for (Path ancestor = path; ancestor != null; ancestor = ancestor.getParent()) {
-            if (Files.isSymbolicLink(ancestor)) throw new IOException("Symbolic links are not allowed in game storage.");
-            if (!ancestor.equals(path) && Files.exists(ancestor, LinkOption.NOFOLLOW_LINKS)
-                    && !Files.isDirectory(ancestor, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Game storage parent is not a directory.");
+            BasicFileAttributes attrs;
+            try {
+                attrs = Files.readAttributes(ancestor, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            } catch (java.nio.file.NoSuchFileException absent) {
+                continue;
+            }
+            if (attrs.isSymbolicLink()) throw new IOException("Symbolic links are not allowed in game storage.");
+            if (!ancestor.equals(path) && !attrs.isDirectory()) throw new IOException("Game storage parent is not a directory.");
         }
     }
 

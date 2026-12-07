@@ -14,6 +14,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /** Bounded parser for the exact assets/gos-index.tsv format used by the packager. */
 public final class AssetIndex {
@@ -21,6 +22,9 @@ public final class AssetIndex {
     public static final long MAX_FILE_BYTES = 2L * 1024 * 1024 * 1024;
     public static final long MAX_TOTAL_BYTES = 8L * 1024 * 1024 * 1024;
     private static final int MAX_LINE_BYTES = 700;
+    private static final Pattern HASH = Pattern.compile("[0-9a-f]{64}");
+    private static final Pattern SIZE = Pattern.compile("(?:0|[1-9][0-9]{0,10})");
+    private static final Pattern ASSET_PATH = Pattern.compile("(?:ab|Movie)/[A-Za-z0-9_. /-]+");
 
     public static final class Entry {
         public final String path;
@@ -67,8 +71,8 @@ public final class AssetIndex {
             while ((row = line(in)) != null) {
                 if (entries.size() == expected) throw new IOException("Extra game file index row.");
                 String[] fields = row.split("\t", -1);
-                if (fields.length != 3 || !fields[0].matches("[0-9a-f]{64}")
-                        || !fields[1].matches("(?:0|[1-9][0-9]{0,10})") || !validPath(fields[2])) {
+                if (fields.length != 3 || !HASH.matcher(fields[0]).matches()
+                        || !SIZE.matcher(fields[1]).matches() || !validPath(fields[2])) {
                     throw new IOException("Invalid game file index row.");
                 }
                 String key = fields[2].toLowerCase(Locale.ROOT);
@@ -109,7 +113,7 @@ public final class AssetIndex {
 
     public static boolean validPath(String path) {
         if ("UnityFramework".equals(path)) return true;
-        if (path == null || path.length() > 512 || !path.matches("(?:ab|Movie)/[A-Za-z0-9_. /-]+")) return false;
+        if (path == null || path.length() > 512 || !ASSET_PATH.matcher(path).matches()) return false;
         for (String part : path.split("/", -1)) {
             if (part.length() == 0 || part.equals(".") || part.equals("..")
                     || part.endsWith(".") || part.endsWith(" ") || part.toLowerCase(Locale.ROOT).startsWith(".gos-")) return false;
