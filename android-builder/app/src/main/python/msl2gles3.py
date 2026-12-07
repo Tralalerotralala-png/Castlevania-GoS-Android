@@ -1,6 +1,7 @@
 """Translate Unity HLSLcc Metal (MSL) vertex/fragment subprograms to GLSL ES 3.00 (#version 300 es)."""
 from __future__ import annotations
 import re
+from contextvars import ContextVar
 import sys
 import os
 
@@ -93,12 +94,12 @@ def _strip_parens_rewrite(text: str, pat_str: str, fn) -> str:
         pos = j
 
 
-_CURRENT_TEX_KINDS: dict[str, str] = {}
+_CURRENT_TEX_KINDS = ContextVar("shader_texture_kinds", default={})
 
 
 def _rewrite_tex_call(m, args):
     tex, method = m.group(1), m.group(2)
-    kind = _CURRENT_TEX_KINDS.get(tex, "texture2d")
+    kind = _CURRENT_TEX_KINDS.get().get(tex, "texture2d")
     is_array = kind.endswith("_array")
     extra = {}
     plain = []
@@ -267,8 +268,7 @@ def _rewrite_comparisons(text: str) -> str:
 
 
 def _rewrite_body_to_glsl(body: str, cb_names: list[str], tex_kinds: dict[str, str], pack_fn: str) -> str:
-    global _CURRENT_TEX_KINDS
-    _CURRENT_TEX_KINDS = tex_kinds
+    _CURRENT_TEX_KINDS.set(tex_kinds)
     b = body
     if not re.search(r"\bthread\s+\w+\s*[*&]", b):
         b = re.sub(r"\bthread\s+(?=[A-Za-z_])", "", b)
