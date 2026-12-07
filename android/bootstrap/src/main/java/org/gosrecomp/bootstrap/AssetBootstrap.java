@@ -81,7 +81,7 @@ public final class AssetBootstrap {
         }
         // Confined to this preparation call: reuse scratch space across thousands of files.
         byte[] hashBuffer = new byte[HASH_BUFFER_SIZE];
-        List<AssetIndex.Entry> missing = new ArrayList<AssetIndex.Entry>();
+        List<Integer> missing = new ArrayList<Integer>();
         long internalBytes = 0, externalBytes = 0;
         int checked = 0;
         int hashed = 0;
@@ -112,7 +112,7 @@ public final class AssetBootstrap {
                     hashed++;
                 }
             } else {
-                missing.add(entry);
+                missing.add(i);
                 if (entry.isGameImage()) internalBytes += entry.bytes;
                 else externalBytes += entry.bytes;
             }
@@ -120,7 +120,8 @@ public final class AssetBootstrap {
         }
         if (!missing.isEmpty()) {
             // Only reserved staging names are cleaned; asset and save files are never removed.
-            for (AssetIndex.Entry entry : missing) {
+            for (int i : missing) {
+                AssetIndex.Entry entry = index.entries.get(i);
                 checkCancelled(cancellation);
                 Path target = target(internal, external, entry);
                 Path stage = temporary(target, entry);
@@ -139,7 +140,8 @@ public final class AssetBootstrap {
         }
         int written = 0, processed = 0;
         long bytesWritten = 0;
-        for (AssetIndex.Entry entry : missing) {
+        for (int i : missing) {
+            AssetIndex.Entry entry = index.entries.get(i);
             checkCancelled(cancellation);
             Path target = target(internal, external, entry);
             Files.createDirectories(target.getParent());
@@ -176,7 +178,7 @@ public final class AssetBootstrap {
                 }
                 verify(target, entry, cancellation, hashBuffer);
                 BasicFileAttributes attrs = Files.readAttributes(target, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-                times[index.entries.indexOf(entry)] = attrs.lastModifiedTime().toMillis();
+                times[i] = attrs.lastModifiedTime().toMillis();
                 progress.changed("preparing", ++processed, missing.size());
             } finally {
                 Files.deleteIfExists(stage);
