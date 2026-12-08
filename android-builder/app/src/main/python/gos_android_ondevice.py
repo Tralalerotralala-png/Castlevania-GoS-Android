@@ -588,14 +588,22 @@ def _aligned_zipinfo(zout: zipfile.ZipFile, arcname: str, align: int = 4) -> zip
 
 def _patch_base_resource_identity(base_res_bytes: bytes) -> bytes:
     """Advance the packaged game's install identity while preserving compiled resources."""
-    old_name = "1.4.2-recompv1".encode("utf-16le")
+    old_names = (
+        "1.4.2-recompv1".encode("utf-16le"),
+        "1.4.2-recompv15".encode("utf-16le"),
+    )
     new_name = "1.4.2-recompv16".encode("utf-16le")
-    if base_res_bytes.count(old_name) != 1:
+    old_name = next((name for name in old_names if base_res_bytes.count(name) == 1), None)
+    if old_name is None:
         raise RuntimeError("Bundled base resource APK has an unexpected version name.")
     patched = base_res_bytes.replace(old_name, new_name)
-    old_code = b"\x08\x00\x00\x10\x65\x00\x00\x00"
+    old_codes = (
+        b"\x08\x00\x00\x10\x65\x00\x00\x00",
+        b"\x08\x00\x00\x10\x73\x00\x00\x00",
+    )
     new_code = b"\x08\x00\x00\x10\x74\x00\x00\x00"
-    if patched.count(old_code) != 1:
+    old_code = next((code for code in old_codes if patched.count(code) == 1), None)
+    if old_code is None:
         raise RuntimeError("Bundled base resource APK has an unexpected version code.")
     return patched.replace(old_code, new_code)
 

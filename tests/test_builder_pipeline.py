@@ -112,6 +112,8 @@ class BuilderPipelineTests(unittest.TestCase):
         patched = ondev._patch_base_resource_identity(base)
         self.assertIn("1.4.2-recompv16".encode("utf-16le"), patched)
         self.assertIn(b"\x08\x00\x00\x10\x74\x00\x00\x00", patched)
+        prior = "1.4.2-recompv15".encode("utf-16le") + b"\x08\x00\x00\x10\x73\x00\x00\x00"
+        self.assertIn("1.4.2-recompv16".encode("utf-16le"), ondev._patch_base_resource_identity(prior))
 
         with tempfile.TemporaryDirectory() as td:
             out_zip = Path(td) / "aligned.apk"
