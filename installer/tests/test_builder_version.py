@@ -31,8 +31,8 @@ class BuilderVersionTests(unittest.TestCase):
 
     def test_portable_readme_names_same_builder_version(self):
         text = (ROOT / "installer" / "tools" / "package_portable.py").read_text(encoding="utf-8")
-        self.assertIn("installer preview (Builder v1.1.2)", text)
-        self.assertIn("BUILDER VERSION 1.1.2", text)
+        self.assertIn("Builder v1.1.4", text)
+        self.assertIn("BUILDER VERSION 1.1.4", text)
 
 
 if __name__ == "__main__":

@@ -16,7 +16,7 @@ FORBIDDEN_SUFFIXES = {".apk", ".aab", ".ipa", ".dmg", ".keystore", ".jks", ".key
 FORBIDDEN_NAMES = {"unityframework", "global-metadata.dat", "gameassembly.dll", "libil2cpp.so", "libunity.so", "libgos_private_guest_method.so"}
 FORBIDDEN_DIRECTORIES = {".git", "providers", "private", "workspace"}
 
-PORTABLE_README = """GoSRecomp Android Setup — installer preview (Builder v1.1.2)
+PORTABLE_README = """GoSRecomp Android Setup — Builder v1.1.4
 
 Open `GoSSetup/GoSSetup.exe`. Python and native drag-and-drop support are
 included in the adjacent `_internal/` directory. Keeping the runtime beside
@@ -32,7 +32,7 @@ the executable avoids the repeated temporary extraction cost of one-file mode.
 
 Original files stay on your computer. There is no telemetry or upload action.
 Do not load a provider from an untrusted source or from the original image.
-The setup window displays BUILDER VERSION 1.1.2 in its client area and title bar.
+The setup window displays BUILDER VERSION 1.1.4 in its client area and title bar.
 No game files, Unity engine, Android toolchain or signing key are included.
 
 Keep THIRD_PARTY_NOTICES.txt with redistributed copies. BUILD_INFO.json records
