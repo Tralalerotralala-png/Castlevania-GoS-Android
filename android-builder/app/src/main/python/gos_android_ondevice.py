@@ -606,7 +606,7 @@ def _patch_manifest_identity(manifest_bytes: bytes) -> bytes:
         "1.4.2-recompv15".encode("utf-16le"),
     )
     new_name = "1.4.2-recompv16".encode("utf-16le")
-    old_name = next((name for name in old_names if base_res_bytes.count(name) == 1), None)
+    old_name = next((name for name in old_names if manifest_bytes.count(name) == 1), None)
     if old_name is None:
         raise RuntimeError("Bundled base resource APK has an unexpected version name.")
     patched = manifest_bytes.replace(old_name, new_name)
