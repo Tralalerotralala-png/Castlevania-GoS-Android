@@ -105,6 +105,14 @@ class BuilderPipelineTests(unittest.TestCase):
         status = ondev.self_check()
         self.assertTrue(status.startswith("ok UnityPy="), status)
 
+        base = (
+            "1.4.2-recompv1".encode("utf-16le")
+            + b"\x08\x00\x00\x10\x65\x00\x00\x00"
+        )
+        patched = ondev._patch_base_resource_identity(base)
+        self.assertIn("1.4.2-recompv16".encode("utf-16le"), patched)
+        self.assertIn(b"\x08\x00\x00\x10\x74\x00\x00\x00", patched)
+
         with tempfile.TemporaryDirectory() as td:
             out_zip = Path(td) / "aligned.apk"
             with zipfile.ZipFile(out_zip, "w", allowZip64=False) as zout:

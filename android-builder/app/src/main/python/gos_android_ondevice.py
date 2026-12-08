@@ -586,6 +586,20 @@ def _aligned_zipinfo(zout: zipfile.ZipFile, arcname: str, align: int = 4) -> zip
     return info
 
 
+def _patch_base_resource_identity(base_res_bytes: bytes) -> bytes:
+    """Advance the packaged game's install identity while preserving compiled resources."""
+    old_name = "1.4.2-recompv1".encode("utf-16le")
+    new_name = "1.4.2-recompv16".encode("utf-16le")
+    if base_res_bytes.count(old_name) != 1:
+        raise RuntimeError("Bundled base resource APK has an unexpected version name.")
+    patched = base_res_bytes.replace(old_name, new_name)
+    old_code = b"\x08\x00\x00\x10\x65\x00\x00\x00"
+    new_code = b"\x08\x00\x00\x10\x74\x00\x00\x00"
+    if patched.count(old_code) != 1:
+        raise RuntimeError("Bundled base resource APK has an unexpected version code.")
+    return patched.replace(old_code, new_code)
+
+
 def build_from_ipa(
     ipa_path: str,
     runtime_zip_path: str,
@@ -616,7 +630,7 @@ def build_from_ipa(
 
     with zipfile.ZipFile(runtime_zip_path, "r") as zrt:
         vda_template = zrt.read("vda_16003.assets")
-        base_res_bytes = zrt.read("base_res.apk")
+        base_res_bytes = _patch_base_resource_identity(zrt.read("base_res.apk"))
 
         data_src = app_dir / "Data"
         raw_ab_src = data_src / "Raw" / "ab"

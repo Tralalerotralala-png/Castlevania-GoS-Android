@@ -702,10 +702,10 @@ def build_apk(req: dict, provider_dir: Path, progress_path: Path | None) -> Path
             package_id=PUBLIC_PACKAGE,
             profile_id=SUPPORTED_PROFILE,
             app_dir=app_dir,
-            version_code=str(req.get("version_code", "101")),
+            version_code=str(req.get("version_code", "116")),
             # Keep the donor identity stable and advance only the recomp release
             # digit for installable updates, for example v1 -> v2.
-            version_name=str(req.get("version_name", "1.4.2-recompv1")),
+            version_name=str(req.get("version_name", "1.4.2-recompv16")),
         )
 
         _write_progress(progress_path, 0.90, "Packaging self-contained Android APK…")
