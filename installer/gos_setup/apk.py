@@ -168,6 +168,8 @@ def audit_apk(path: Path, *, framework_sha256: str, metadata_sha256: str,
                          "assets/bin/Data/globalgamemanagers"):
                 if name not in entries or entries[name].file_size == 0:
                     raise SetupError("The APK is missing its game runtime, metadata or first-launch payload. Diagnostic APKs are not accepted.")
+            if "resources.arsc" in entries and entries["resources.arsc"].compress_type != zipfile.ZIP_STORED:
+                raise SetupError("The APK resources table must be stored, not compressed, for Android package installation.")
             if entries[INDEX].file_size > 8 * 1024 * 1024:
                 raise SetupError("The packaged game index is too large.")
             index_data = apk.read(INDEX)
