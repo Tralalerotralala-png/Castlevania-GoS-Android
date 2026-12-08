@@ -14,7 +14,7 @@ This runbook documents the incremental patch paths and **blocking** pre-release 
 | Windows provider config (`providers/default.json`) | Edit `providers/default.json`, update `BUILD_INFO.json` (`bytes` / `sha256` for modified files), re-zip stage folder into `GoSRecomp-Android-<ver>-Windows-x64.zip`, write `.sha256`. Also update the generator script if kept out of repo. | `GoSSetup.exe`, `gos_builder.exe`, `android-runtime.zip`, `tools/` |
 | Windows builder Python (`tools/builder/gos_builder.py` / `tools/shaders/*.py`) | Rebuild only `gos_builder.exe` with PyInstaller, update `"gos_builder.exe"` hash in `providers/default.json` and `BUILD_INFO.json`, re-zip and write `.sha256`. | `GoSSetup.exe`, `android-runtime.zip`, `tools/` |
 | Android builder Python (`android-builder/app/src/main/python/*.py`) | Compile modified `.py` -> `.pyc` using **Python 3.12** (bytecode magic `cb0d0d0a`, `optimize=0`), replace `.pyc` inside `assets/chaquopy/app.imy`, update `app.imy` SHA-1 in `assets/chaquopy/build.json`, preserve entry compression (`app.imy` and `resources.arsc` must stay `ZIP_STORED`), run `zipalign -f -p 4`, sign with `gos-builder-release.p12` (`apksigner.jar`), write `.sha256`. | CI Gradle APK base, Chaquopy `.so` libs, Java classes, `android-runtime.zip` |
-| Android runtime (`libil2cpp.so` / `classes.dex` / `libunity.so`) | Update only the changed entry inside `runtime/android-runtime.zip`, refresh `"runtime/android-runtime.zip"` in `providers/default.json` + `BUILD_INFO.json` (Windows), and inject the updated `assets/runtime-pack/` into `GoSBuilder-Android-<ver>-arm64.apk` before `zipalign` + `apksigner`. | `GoSSetup.exe`, `gos_builder.exe`, Chaquopy `app.imy`, `tools/` |
+| Android runtime (`libil2cpp.so` / `classes.dex` / `libunity.so`) | Update only the changed entry inside `runtime/android-runtime.zip`, refresh `"runtime/android-runtime.zip"` in `providers/default.json` + `BUILD_INFO.json` (Windows), and apply the same entry change separately to the Android builder’s own `assets/runtime/android-runtime.zip`, preserving its Android-only `base_res.apk` before `zipalign` + `apksigner`. | `GoSSetup.exe`, `gos_builder.exe`, Chaquopy `app.imy`, `tools/` |
 
 > **Chaquopy invariant:** Inside `GoSBuilder-Android-*.apk`, `assets/chaquopy/app.imy` contains **only compiled `.pyc` modules**, not `.py` source files on disk. Never assume `Path(__file__).read_bytes()` or sibling `.py` filenames exist on disk inside Python code executed in the Android builder APK â€” always support `loader.get_data(origin)` / `loader.get_code(...)` / disk-file fallback (as in `_pipeline_fingerprint()`).
 
@@ -45,6 +45,8 @@ Run these checks against a **clean temporary extraction directory** created dire
 Run these checks against the **final signed APK**:
 
 1. **APK signature & packaging checks:**
+   - Open the packaged `assets/runtime/android-runtime.zip` and verify that its `base_res.apk` contains a compiled `AndroidManifest.xml` and `resources.arsc`. Check the game version in that manifest before running the full donor conversion.
+   - Use a local, fully downloaded copy of the donor for timed testing. Finish file transfers and other builds before timing launch.
    - `apksigner verify --print-certs <apk>` exits `0` (`CN=GoSRecomp Builder`).
    - `assets/chaquopy/app.imy` and `resources.arsc` use `ZIP_STORED` (`compress_type == 0`).
    - SHA-1 of `assets/chaquopy/app.imy` matches `"app.imy"` in `assets/chaquopy/build.json`.
