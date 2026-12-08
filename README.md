@@ -26,7 +26,7 @@ This project brings the complete, self-contained **iOS 1.4.2** edition natively 
 
 ### Generated APK release identity
 
-The generated game APK uses the iOS 1.4.2 identity `1.4.2-recompv16` and Android `versionCode=116` in the current release. Each subsequent compatible update increments only the final release digit. The output filename remains `GoSRecomp.apk` so GoSSetup and the Android builder can replace it safely. Users supply an iOS 1.4.2 `.ipa`; the provider accepts only the pinned donor identities. Before any builder or release work, read [BUILDING.md](BUILDING.md) and the private Google Drive `Agent Progress | Read First` handoff. Test both builders from IPA through signed APK and perform a same-signer upgrade check before publishing.
+The current release generates `1.4.2-recompv16` APKs. Users supply their own iOS 1.4.2 `.ipa`; it stays on their computer and is never uploaded.
 
 ### What you need before starting
 - A **Windows 10 or 11 (64-bit) PC**.
@@ -37,7 +37,7 @@ The generated game APK uses the iOS 1.4.2 identity `1.4.2-recompv16` and Android
 ### Steps
 1. **Download the Windows setup & builder package:**
    - Open the [**Releases**](../../releases) page on GitHub.
-   - Download **`GoSRecomp-Android-1.1.3-Windows-x64.zip`** (do **not** download "Source code" unless you are a developer building from source).
+   - Download **`GoSRecomp-Android-v1.1.4-Windows-x64.zip`** (do **not** download "Source code" unless you are a developer building from source).
    - Right-click the `.zip` file -> **Extract All...** into a new, empty folder on your PC (for example, `C:\GoSSetup`). Keep `GoSSetup.exe` and the `providers` folder together in that extracted folder.
 2. **Open `GoSSetup.exe`:**
    - Double-click **`GoSSetup.exe`** inside that extracted folder.
@@ -55,9 +55,9 @@ The generated game APK uses the iOS 1.4.2 identity `1.4.2-recompv16` and Android
 
 ### Option B: Build Directly on Your Android Phone (No PC Needed)
 
-> **Android builder download:** Use the [release page’s Checksums table](../../releases/latest#checksums-sha-256) and the `.sha256` file next to the APK to verify the exact download. Replacement APKs can use the same filename but have a different checksum. For the classic-ZIP large-APK cutoff, see [issue #4](../../issues/4) and the [release checklist](BUILDING.md#large-apk-packaging-android-builder).
+> **Android builder download:** Download the latest builder from the [Releases](../../releases) page.
 
-1. Download **`GoSBuilder-Android-1.1.3-arm64.apk`** from the [**Releases**](../../releases) page directly on your phone (Android 8.0+ ARM64, ~5 GB free space recommended during conversion) and install it.
+1. Download **`GoSBuilder-Android-v1.1.4-arm64.apk`** from the [**Releases**](../../releases) page directly on your phone (Android 8.0+ ARM64, ~5 GB free space recommended during conversion) and install it.
 2. Open **GoSRecomp Builder**, tap **1. Select iOS 1.4.2 .ipa**, and pick your unmodified **iOS 1.4.2** `.ipa` file.
 3. Tap **2. Build GoSRecomp.apk** and wait a few minutes while it converts your game assets/shaders locally and signs the APK with your phone's local key.
 4. Tap **3. Install GoSRecomp.apk** when finished (allow "Install unknown apps" for GoSRecomp Builder if prompted).
@@ -66,8 +66,7 @@ The generated game APK uses the iOS 1.4.2 identity `1.4.2-recompv16` and Android
 
 The story, hub, quests, in-game store, summons, roster, upgrades, and particle effects run on ARM64 Android hardware. Known items still being tracked:
 
-- **Supported `.ipa` variants:** The builder accepts the unmodified original **iOS 1.4.2** `.ipa` (`f331e11e...`) and the compatible offline-patched variant (`7405318f...`). Both must contain the pinned iOS 1.4.2 metadata and assets. No other donor identities are accepted.
-- **Controller mapping & remapping ([#2](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/2)):** Now included and working in **`v1.1.2` / `v1.1.3`** — **Gamepad Info** renders crisp button glyph labels instead of blank boxes, Xbox/PlayStation/Nintendo layouts switch dynamically, D-pad/stick inputs work in menus and gameplay, and button remapping works. *(So far only tested on physical Android hardware with a single **Nintendo Switch Pro Controller**; not yet tested across a wide range of third-party controllers.)*
+- **Controller support ([#2](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/2)):** Gamepad Info labels, common controller layouts, D-pad/stick input, gameplay controls, and remapping are supported. More controller models still need testing.
 - **Startup video playback:** Startup movies are now emitted into both the direct APK asset namespace and the verified external payload namespace. Devices that still report the video dialog should include the device model and Android media codec details in an issue.
 - **Bluetooth audio routing:** connecting Bluetooth headphones mid-session can mute background music while sound effects continue playing. Workaround: connect Bluetooth headphones before launching the game.
 - **Wider device & late-campaign testing:** broader GPU/Android coverage and late-campaign regression checks remain ongoing.
