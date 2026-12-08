@@ -49,7 +49,7 @@ The generated game APK uses the iOS 1.4.2 identity `1.4.2-recompv16` and Android
    - Click **Prepare Android APK** and wait a few minutes while `GoSSetup` converts the shaders/assets from your `.ipa`, packages the Android runtime, and signs **`GoSRecomp.apk`** inside your chosen output folder.
 5. **Install onto your Android phone:**
    - You can either copy the finished **`GoSRecomp.apk`** to your phone and tap it to install normally, **or** let `GoSSetup.exe` install it over USB:
-   - On your phone: open **Settings â†’ About phone** and tap **Build number** 7 times to unlock Developer Options, then open **Developer options** and turn on **USB debugging**.
+   - On your phone: open **Settings -> About phone** and tap **Build number** 7 times to unlock Developer Options, then open **Developer options** and turn on **USB debugging**.
    - Plug your phone into your PC with a USB cable and tap **Allow** on the phone's USB debugging prompt.
    - In `GoSSetup.exe`, click **Refresh**, pick your phone from the dropdown, and click **Install**. Your existing saves and app data are never wiped.
 
