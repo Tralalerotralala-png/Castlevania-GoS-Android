@@ -105,15 +105,21 @@ class BuilderPipelineTests(unittest.TestCase):
         status = ondev.self_check()
         self.assertTrue(status.startswith("ok UnityPy="), status)
 
-        base = (
+        manifest = (
             "1.4.2-recompv1".encode("utf-16le")
             + b"\x08\x00\x00\x10\x65\x00\x00\x00"
         )
-        patched = ondev._patch_base_resource_identity(base)
-        self.assertIn("1.4.2-recompv16".encode("utf-16le"), patched)
-        self.assertIn(b"\x08\x00\x00\x10\x74\x00\x00\x00", patched)
+        nested = io.BytesIO()
+        with zipfile.ZipFile(nested, "w") as base:
+            base.writestr("AndroidManifest.xml", manifest)
+        patched = ondev._patch_base_resource_identity(nested.getvalue())
+        with zipfile.ZipFile(io.BytesIO(patched)) as base:
+            result = base.read("AndroidManifest.xml")
+        self.assertIn("1.4.2-recompv16".encode("utf-16le"), result)
+        self.assertIn(b"\x08\x00\x00\x10\x74\x00\x00\x00", result)
         prior = "1.4.2-recompv15".encode("utf-16le") + b"\x08\x00\x00\x10\x73\x00\x00\x00"
-        self.assertIn("1.4.2-recompv16".encode("utf-16le"), ondev._patch_base_resource_identity(prior))
+        with zipfile.ZipFile(io.BytesIO(ondev._patch_base_resource_identity(nested.getvalue()))) as base:
+            self.assertIn("1.4.2-recompv16".encode("utf-16le"), base.read("AndroidManifest.xml"))
 
         with tempfile.TemporaryDirectory() as td:
             out_zip = Path(td) / "aligned.apk"

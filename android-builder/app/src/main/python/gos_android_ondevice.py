@@ -6,6 +6,7 @@ import base64
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import copy
 import hashlib
+import io
 import importlib
 import json
 import marshal
@@ -588,6 +589,18 @@ def _aligned_zipinfo(zout: zipfile.ZipFile, arcname: str, align: int = 4) -> zip
 
 def _patch_base_resource_identity(base_res_bytes: bytes) -> bytes:
     """Advance the packaged game's install identity while preserving compiled resources."""
+    source = zipfile.ZipFile(io.BytesIO(base_res_bytes), "r")
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w") as patched_zip:
+        for info in source.infolist():
+            data = source.read(info.filename)
+            if info.filename == "AndroidManifest.xml":
+                data = _patch_manifest_identity(data)
+            patched_zip.writestr(info, data)
+    return output.getvalue()
+
+
+def _patch_manifest_identity(manifest_bytes: bytes) -> bytes:
     old_names = (
         "1.4.2-recompv1".encode("utf-16le"),
         "1.4.2-recompv15".encode("utf-16le"),
@@ -596,7 +609,7 @@ def _patch_base_resource_identity(base_res_bytes: bytes) -> bytes:
     old_name = next((name for name in old_names if base_res_bytes.count(name) == 1), None)
     if old_name is None:
         raise RuntimeError("Bundled base resource APK has an unexpected version name.")
-    patched = base_res_bytes.replace(old_name, new_name)
+    patched = manifest_bytes.replace(old_name, new_name)
     old_codes = (
         b"\x08\x00\x00\x10\x65\x00\x00\x00",
         b"\x08\x00\x00\x10\x73\x00\x00\x00",
