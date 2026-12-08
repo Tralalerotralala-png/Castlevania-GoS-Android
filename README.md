@@ -26,7 +26,7 @@ This project brings the complete, self-contained **iOS 1.4.2** edition natively 
 
 ### Generated APK release identity
 
-The generated game APK uses the iOS 1.4.2 identity `1.4.2-recompv2` in the current release. Each subsequent compatible update increments only the final release digit, such as `1.4.2-recompv3`. The output filename remains `GoSRecomp.apk` so GoSSetup and the Android builder can replace it safely. Users supply an iOS 1.4.2 `.ipa`; the provider accepts only the pinned donor identities.
+The generated game APK uses the iOS 1.4.2 identity `1.4.2-recompv16` and Android `versionCode=116` in the current release. Each subsequent compatible update increments only the final release digit. The output filename remains `GoSRecomp.apk` so GoSSetup and the Android builder can replace it safely. Users supply an iOS 1.4.2 `.ipa`; the provider accepts only the pinned donor identities. Before any builder or release work, read [BUILDING.md](BUILDING.md) and the private Google Drive `Agent Progress | Read First` handoff. Test both builders from IPA through signed APK and perform a same-signer upgrade check before publishing.
 
 ### What you need before starting
 - A **Windows 10 or 11 (64-bit) PC**.
