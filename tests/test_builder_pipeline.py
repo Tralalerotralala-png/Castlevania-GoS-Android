@@ -29,6 +29,7 @@ class BuilderPipelineTests(unittest.TestCase):
         for path in (WIN_BUILDER, ANDROID_PY / "gos_android_ondevice.py"):
             module = _load_module(path.stem + "_storage", path)
             for name in ("resources.assets", "globalgamemanagers", "level0", "level12",
+                         "Managed/Metadata/global-metadata.dat",
                          "Resources/unity_builtin_extra", "sharedassets3.assets"):
                 self.assertTrue(module._should_store("assets/bin/Data/" + name), name)
             self.assertFalse(module._should_store("assets/gos-payload/other.assets"))

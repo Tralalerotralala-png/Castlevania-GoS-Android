@@ -561,6 +561,8 @@ def _donor_icon_png(app_dir: Path) -> bytes | None:
 
 def _should_store(arcname: str) -> bool:
     low = arcname.lower()
+    if low == "assets/bin/data/managed/metadata/global-metadata.dat":
+        return True
     if low.startswith("assets/bin/data/"):
         # Unity seeks within serialized files when loading individual objects.
         name = low.rsplit("/", 1)[-1]
