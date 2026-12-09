@@ -256,6 +256,13 @@ class BuilderPipelineTests(unittest.TestCase):
         with self.assertRaises(msl2gles3.Unsupported):
             msl2gles3._rewrite_exprs("tex.sample(sampler)")
 
+    def test_msl2gles3_enables_runtime_patchable_uniform_locations(self):
+        for rel in (REPO / "tools" / "shaders" / "msl2gles3.py", ANDROID_PY / "msl2gles3.py"):
+            src = rel.read_text(encoding="utf-8")
+            self.assertIn("#define UNITY_SUPPORTS_UNIFORM_LOCATION 1", src)
+            self.assertIn("#define UNITY_LOCATION(x) layout(location = x)", src)
+            self.assertIn("#define HLSLCC_ENABLE_UNIFORM_BUFFERS 1", src)
+
 
 if __name__ == "__main__":
     unittest.main()
