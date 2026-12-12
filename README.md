@@ -71,7 +71,9 @@ Close the game first. Keep your `.gosbak` file somewhere private, outside the ga
 - **Windows** — Connect over USB, click **Refresh**, select your device and choose **Back up**. To restore, choose **Restore** and open **Review Windows backup** on the device.
 - **Android** — Tap **Back up or restore saves** in the builder. Choose **Back up saves** or **Restore from file**.
 
-Windows can back up older installations. Restoring and on-device backups require the updated game (`1.4.2-recompv17`). Check the slot IDs before confirming. **Restore replaces all slots and settings.** Use **Undo last restore** to recover the previous set. Only use your own backups.
+Windows can back up older installations. Restoring and Android backups require the updated game (`1.4.2-recompv17`). Save the 12-character backup ID. Match it with the ID on your device before confirming, especially if two backups use the same slots.
+
+**Restore replaces every slot and the settings saved with them.** You may need to select your language again after reinstalling. Use **Undo last restore** to recover the previous set. Only open backups you trust.
 
 ## Status
 

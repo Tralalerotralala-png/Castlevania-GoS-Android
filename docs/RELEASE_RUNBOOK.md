@@ -45,6 +45,7 @@ Run these checks against a **clean temporary extraction directory** created dire
 Run these checks against the **final signed APK**:
 
 1. **APK signature & packaging checks:**
+   - Generate the Android template with `python tools/builder/android_template.py <providers> 117 1.4.2-recompv17 base_res.apk` for this version. Use a desktop provider with no donor files. Put the result at the root of the Android runtime ZIP. Compare its compiled manifest and resource table with the Windows game APK. The phone replaces all five launcher PNGs during conversion. An adaptive XML icon would override them on Android 8 and later.
    - Open the packaged `assets/runtime/android-runtime.zip` and verify that its `base_res.apk` contains a compiled `AndroidManifest.xml` and `resources.arsc`. Check the game version in that manifest before running the full donor conversion.
    - Use a local, fully downloaded copy of the donor for timed testing. Finish file transfers and other builds before timing launch.
    - `apksigner verify --print-certs <apk>` exits `0` (`CN=GoSRecomp Builder`).
@@ -65,6 +66,9 @@ Run these checks against the **final signed APK**:
 3. With the game closed, back up a populated test profile in Windows. Check an in-place update over the previous release, including changed cached assets. Compare backup bytes before and after installation, before starting Unity. Also test refusal of a different key and a downgrade. Never uninstall to make a test pass.
 4. On BlueStacks, test Android file export and import, USB staging and confirmation, cancellation, a damaged backup, and undo. Use a disposable profile for changes. Check launch, load the restored game, and inspect the affected results screen before claiming the text issue is fixed.
 5. Keep backups, images, device IDs and raw logs out of release artifacts. Record only outcomes. A successful build, shader link or frame counter alone cannot pass the gameplay checks.
+6. Compare the 12-character ID from Windows with the Android export and both restore prompts. Compare the complete files before and after the test. Slot numbers alone cannot distinguish saves at different points in the game.
+
+For a large emulator test install, if streamed ADB stalls, use a unique path under `/data/local/tmp` and `adb push`. Verify its SHA-256 before `pm install -r` and remove only that temporary file afterwards. For an isolated graphics test, check that the manifest, resource package and runtime data paths all use the test package before transferring the APK. Keep diagnostic builds separate from release assets.
 
 ## 3. Release Publishing & PowerShell Rules
 

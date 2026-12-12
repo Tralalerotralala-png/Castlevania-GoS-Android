@@ -25,6 +25,21 @@ def _load_module(name: str, path: Path):
 
 
 class BuilderPipelineTests(unittest.TestCase):
+    def test_android_template_rejects_overridden_or_missing_icons(self):
+        from unittest.mock import patch
+        with patch.dict(sys.modules, {"gos_builder": _load_module("gos_for_icons", WIN_BUILDER)}):
+            template = _load_module("android_template", WIN_BUILDER.with_name("android_template.py"))
+        with zipfile.ZipFile(io.BytesIO(), "w") as apk:
+            for density in ("mdpi", "hdpi", "xhdpi", "xxhdpi"):
+                apk.writestr(f"res/mipmap-{density}-v4/app_icon.png", b"icon")
+            with self.assertRaisesRegex(ValueError, "xxxhdpi"):
+                template.verify_icons(apk)
+            apk.writestr("res/mipmap-xxxhdpi-v4/app_icon.png", b"icon")
+            template.verify_icons(apk)
+            apk.writestr("res/mipmap-anydpi-v26/app_icon.xml", b"override")
+            with self.assertRaisesRegex(ValueError, "overrides"):
+                template.verify_icons(apk)
+
     def test_runtime_serialized_files_use_seekable_zip_entries(self):
         for path in (WIN_BUILDER, ANDROID_PY / "gos_android_ondevice.py"):
             module = _load_module(path.stem + "_storage", path)
