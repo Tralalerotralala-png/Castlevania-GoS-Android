@@ -70,6 +70,10 @@ Run these checks against the **final signed APK**:
 
 For a large emulator test install, if streamed ADB stalls, use a unique path under `/data/local/tmp` and `adb push`. Verify its SHA-256 before `pm install -r` and remove only that temporary file afterwards. For an isolated graphics test, check that the manifest, resource package and runtime data paths all use the test package before transferring the APK. Keep diagnostic builds separate from release assets.
 
+### Isolating startup graphics errors
+
+Compile `tools/local_checkpoint/norm16_probe.c` for the emulator's native ABI with the Android NDK and link `-lGLESv3 -lEGL`. Run it separately from the game. Exit 1 identifies a driver that advertises normalized 16-bit textures but rejects a valid upload. The 8-bit and floating-point control uploads must both pass. Compare the log timestamps with Unity startup and the first effects callback. The standalone result alone cannot identify the cause of a later plug-in error.
+
 ## 3. Release Publishing & PowerShell Rules
 
 * **GitHub CLI multi-line bodies (`gh` in Windows PowerShell 5.1):** Always write release notes and issue comments to a file and pass `--notes-file` / `--body-file`. Do not pass inline multi-line strings to `--comment` or `--notes`.
