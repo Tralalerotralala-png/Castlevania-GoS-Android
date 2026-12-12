@@ -34,6 +34,8 @@ public class MainActivity extends Activity {
     private static final String TAG = "GoSBuilder";
     private static final int REQ_PICK_IPA = 1001;
     private static final String RUNTIME_ASSET = "runtime/android-runtime.zip";
+    /** Public package of the generated game; its installed versionCode seeds the next build's identity. */
+    private static final String GAME_PACKAGE = "org.gosrecomp.android";
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private Uri selectedIpaUri;
@@ -304,13 +306,24 @@ public class MainActivity extends Activity {
                     statusLabel.setText(message);
                 });
 
+                // Every generation must carry a higher versionCode than the installed one,
+                // or OEM installers refuse to replace it and users have to uninstall first (#17).
+                int nextVersionCode = 116;
+                try {
+                    long installedCode = getPackageManager().getPackageInfo(GAME_PACKAGE, 0).longVersionCode;
+                    if (installedCode + 1 > nextVersionCode) nextVersionCode = (int) (installedCode + 1);
+                } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+                    // Fresh install; the default identity is fine.
+                }
+
                 mod.callAttr(
                         "build_from_ipa",
                         donorCopy.getAbsolutePath(),
                         runtimeFile.getAbsolutePath(),
                         new File(getFilesDir(), "work").getAbsolutePath(),
                         unsignedApk.getAbsolutePath(),
-                        cb
+                        cb,
+                        nextVersionCode
                 );
 
                 if (deleteDonorCopy) {
