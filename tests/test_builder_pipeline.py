@@ -146,6 +146,34 @@ class BuilderPipelineTests(unittest.TestCase):
                         f"{info.filename} data_offset={data_offset} is not 4-byte aligned",
                     )
 
+    def test_windows_builder_stored_entries_are_four_byte_aligned(self):
+        """Parity with the on-device builder: released Windows APKs must keep a
+        4-byte-aligned resource table even when installed without zipalign."""
+        win = _load_module("gos_builder_win_align", WIN_BUILDER)
+        with tempfile.TemporaryDirectory() as td:
+            out_zip = Path(td) / "aligned.apk"
+            with zipfile.ZipFile(out_zip, "w", allowZip64=False) as zout:
+                for idx in range(6):
+                    name = f"assets/test_{'x' * idx}.bin"
+                    zout.writestr(win._aligned_zipinfo(zout, name), b"A" * (idx + 1))
+                # Streaming writes through zout.open(info, "w") stay aligned too.
+                s_info = win._aligned_zipinfo(zout, "assets/streamed.ab")
+                with zout.open(s_info, "w") as dst:
+                    dst.write(b"STREAMED_PAYLOAD_12345")
+
+            raw = out_zip.read_bytes()
+            with zipfile.ZipFile(out_zip, "r") as zin:
+                for info in zin.infolist():
+                    off = info.header_offset
+                    self.assertEqual(raw[off : off + 4], b"PK\x03\x04")
+                    nlen, xlen = struct.unpack_from("<HH", raw, off + 26)
+                    data_offset = off + 30 + nlen + xlen
+                    self.assertEqual(
+                        data_offset % 4,
+                        0,
+                        f"{info.filename} data_offset={data_offset} is not 4-byte aligned",
+                    )
+
     def test_android_pipeline_fingerprint_changes_with_each_shader_script(self):
         if str(ANDROID_PY) not in sys.path:
             sys.path.insert(0, str(ANDROID_PY))

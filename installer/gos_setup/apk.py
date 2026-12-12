@@ -193,6 +193,11 @@ def audit_apk(path: Path, *, framework_sha256: str, metadata_sha256: str,
                     raise SetupError("A packaged game file failed its size or checksum check.")
             if member_digest(METADATA) != metadata_sha256:
                 raise SetupError("The APK metadata differs from the authenticated original image.")
+            # Installers that enforce the targetSdk >= 30 rule require a stored
+            # resources table whose local header data starts on a 4-byte boundary.
+            # Report alignment here; the controller aligns before signing and then
+            # requires the signed package to report True (Recompa error -124).
+            arsc = entries.get("resources.arsc")
             native = {name for name in entries if name.startswith("lib/") and name.endswith(".so")}
             if any(not name.startswith("lib/arm64-v8a/") for name in native):
                 raise SetupError("The APK contains an unexpected native architecture.")
@@ -205,6 +210,8 @@ def audit_apk(path: Path, *, framework_sha256: str, metadata_sha256: str,
             return {"payload_files": len(rows), "payload_bytes": sum(r[1] for r in rows),
                     "payload_index_sha256": hashlib.sha256(index_data).hexdigest(),
                     "native_libraries": len(native), "elf_16k_compatible": compatible_16k,
+                    "resources_arsc_aligned": None if arsc is None else (
+                        (arsc.header_offset + 30 + len(arsc.filename.encode("utf-8")) + len(arsc.extra)) % 4 == 0),
                     "all_native_libraries_stored": all(entries[n].compress_type == zipfile.ZIP_STORED for n in native),
                     "all_native_libraries_compressed": all(entries[n].compress_type == zipfile.ZIP_DEFLATED for n in native),
                     "classification": "static package verification; gameplay not tested"}
