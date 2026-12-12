@@ -136,6 +136,7 @@ public final class BootstrapActivity extends Activity {
                 Os.setenv("GOSR_GAME_IMAGE", image.getAbsolutePath(), true);
                 Intent intent = new Intent().setClassName(getPackageName(), "com.unity3d.player.UnityPlayerActivity")
                         .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                NativeBridgeLayout.prepare(getApplicationInfo().nativeLibraryDir);
                 GameRuntimePolicy.handoffBegin();
                 startActivity(intent);
                 unityStarted = true;
@@ -143,6 +144,7 @@ public final class BootstrapActivity extends Activity {
                 launched = true;
                 finish();
             } catch (Exception failure) {
+                NativeBridgeLayout.release();
                 GameRuntimePolicy.handoffFailed();
                 job.claimed.set(false);
                 job.text = "Game files are ready, but the game could not start. Check this build’s launcher integration.";
