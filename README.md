@@ -24,6 +24,8 @@ This project brings the complete, self-contained **iOS 1.4.2** edition natively 
 
 ## How to set it up (Step-by-Step)
 
+> **Updating an existing game?** Back up your saves first. If Android rejects the update, **do not uninstall the game or clear its data**. Use the original builder and signing key. A different key can prevent Android from accepting the update.
+
 ### Generated APK release identity
 
 The current release generates `1.4.2-recompv16` APKs. Users supply their own iOS 1.4.2 `.ipa`; it stays on their computer and is never uploaded.
@@ -51,7 +53,7 @@ The current release generates `1.4.2-recompv16` APKs. Users supply their own iOS
    - You can either copy the finished **`GoSRecomp.apk`** to your phone and tap it to install normally, **or** let `GoSSetup.exe` install it over USB:
    - On your phone: open **Settings -> About phone** and tap **Build number** 7 times to unlock Developer Options, then open **Developer options** and turn on **USB debugging**.
    - Plug your phone into your PC with a USB cable and tap **Allow** on the phone's USB debugging prompt.
-   - In `GoSSetup.exe`, click **Refresh**, pick your phone from the dropdown, and click **Install**. Your existing saves and app data are never wiped.
+   - In `GoSSetup.exe`, click **Refresh**, pick your phone from the dropdown, and click **Install**.
 
 ### Option B: Build Directly on Your Android Phone (No PC Needed)
 
@@ -70,8 +72,6 @@ Close the game first. Keep your `.gosbak` file somewhere private, outside the ga
 - **Android** — Tap **Back up or restore saves** in the builder. Choose **Back up saves** or **Restore from file**.
 
 Windows can back up older installations. Restoring and on-device backups require the updated game (`1.4.2-recompv17`). Check the slot IDs before confirming. **Restore replaces all slots and settings.** Use **Undo last restore** to recover the previous set. Only use your own backups.
-
-If Android rejects an update because the signing keys differ, keep the installed game and use the original builder and key. Uninstalling can erase your progress.
 
 ## Status
 
