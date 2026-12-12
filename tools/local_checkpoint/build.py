@@ -102,9 +102,7 @@ def compile_launcher(tmp):
     classes.mkdir()
     run(JAVA/"javac.exe", "-source", "8", "-target", "8", "-classpath", PLATFORM,
         "-d", classes, *sorted(HERE.glob("*.java")),
-        HERE.parents[1]/"android/bootstrap/src/main/java/org/gosrecomp/bootstrap/GameRuntimePolicy.java",
-        HERE.parents[1]/"android/bootstrap/src/main/java/org/gosrecomp/bootstrap/ResumeWatchdog.java",
-        HERE.parents[1]/"android/bootstrap/src/main/java/org/gosrecomp/bootstrap/AssetIndex.java")
+        *sorted((HERE.parents[1]/"android/bootstrap/src/main/java/org/gosrecomp/bootstrap").glob("*.java")))
     jar = tmp / "launcher.jar"
     run(JAVA/"jar.exe", "cf", jar, "-C", classes, ".")
     dex = tmp / "dex"

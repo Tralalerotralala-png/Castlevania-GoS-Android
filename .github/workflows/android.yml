@@ -65,12 +65,7 @@ jobs:
             mkdir -p "$output/classes" "$output/dex"
             javac --release 8 -encoding UTF-8 -classpath "$platform" -d "$output/classes" \
               tools/local_checkpoint/*.java \
-              android/bootstrap/src/main/java/org/gosrecomp/bootstrap/BluetoothAudioWatchdog.java \
-              android/bootstrap/src/main/java/org/gosrecomp/bootstrap/AndroidControllerBridge.java \
-              android/bootstrap/src/main/java/org/gosrecomp/bootstrap/GameRuntimePolicy.java \
-              android/bootstrap/src/main/java/org/gosrecomp/bootstrap/ResumeWatchdog.java \
-           android/bootstrap/src/main/java/org/gosrecomp/bootstrap/AssetIndex.java \
-           android/bootstrap/src/main/java/org/gosrecomp/bootstrap/DisplayModeHelper.java
+              android/bootstrap/src/main/java/org/gosrecomp/bootstrap/*.java
             jar cf "$output/launcher.jar" -C "$output/classes" .
             "$ANDROID_HOME/build-tools/35.0.0/d8" --release --min-api 26 --lib "$platform" \
               --output "$output/dex" "$output/launcher.jar"
