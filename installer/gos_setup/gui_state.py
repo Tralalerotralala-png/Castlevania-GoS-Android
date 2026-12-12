@@ -65,7 +65,7 @@ class ViewState:
             raise RuntimeError("Verify the image and install a trusted build provider first")
         if operation == "install" and not self.can_install:
             raise RuntimeError("Build an APK before installation")
-        if operation not in {"inspect", "build", "install", "devices"}:
+        if operation not in {"inspect", "build", "install", "devices", "backup", "restore"}:
             raise ValueError("Unknown operation")
         self.generation += 1
         self.busy = operation
@@ -106,6 +106,10 @@ class ViewState:
             self.devices = [dict(item) for item in result if isinstance(item, dict)] if isinstance(result, list) else []
         elif operation == "install" and (not isinstance(result, dict) or result.get("status") != "installed"):
             self.error_type = "InvalidInstallResult"
+        elif operation in {"backup", "restore"}:
+            expected = "backed_up" if operation == "backup" else "staged"
+            if not isinstance(result, dict) or result.get("status") != expected:
+                self.error_type = "InvalidSaveResult"
         return True
 
     def diagnostic(self) -> dict[str, Any]:

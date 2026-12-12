@@ -281,7 +281,7 @@ class SetupWindow:
             device_row,
             textvariable=self.device_var,
             state="readonly",
-            width=30,
+            width=24,
             style="Gothic.TCombobox",
         )
         self.device_combo.pack(side="left", fill="x", expand=True)
@@ -290,10 +290,14 @@ class SetupWindow:
         self.refresh_button.pack(side="left", padx=8)
         self.install_button = BeveledButton(device_row, "Install", self.install)
         self.install_button.pack(side="right")
+        self.backup_button = BeveledButton(device_row, "Back up", lambda: self.save_transfer(False))
+        self.backup_button.pack(side="left")
+        self.restore_button = BeveledButton(device_row, "Restore", lambda: self.save_transfer(True))
+        self.restore_button.pack(side="left", padx=6)
 
         tk.Label(
             dlg_inner,
-            text="Installation starts only when you choose an authorized device and click Install. App data is never cleared.",
+            text="Close the game before transferring saves. Restore requires confirmation on your device.",
             bg=PANEL,
             fg=MUTED,
             font=("Segoe UI", 9),
@@ -665,6 +669,8 @@ class SetupWindow:
                 "build": "Preparing your Android build…",
                 "install": "Installing to the selected device…",
                 "devices": "Looking for connected Android devices…",
+                "backup": "Copying and verifying saves…",
+                "restore": "Checking your backup and sending it for review…",
             }[operation]
         )
         self._sync()
@@ -692,6 +698,21 @@ class SetupWindow:
 
     def refresh_devices(self) -> None:
         self._start("devices", self.controller.devices)
+
+    def save_transfer(self, restore: bool) -> None:
+        selection = self.device_combo.current()
+        if self.state.busy or not 0 <= selection < len(self._device_options):
+            return
+        device_id = self._device_options[selection]["device_id"]
+        options = {"filetypes": [("GoS save backup", "*.gosbak")], "parent": self.root}
+        if restore:
+            path = self.filedialog.askopenfilename(title="Choose your backup", **options)
+        else:
+            path = self.filedialog.asksaveasfilename(title="Choose a new backup file",
+                                                     defaultextension=".gosbak", **options)
+        if path:
+            self._start("restore" if restore else "backup",
+                        lambda: self.controller.saves(device_id, Path(path), restore=restore))
 
     def install(self) -> None:
         selection = self.device_combo.current()
@@ -767,6 +788,10 @@ class SetupWindow:
                         )
                     elif operation == "devices":
                         self._update_devices()
+                    elif operation == "backup":
+                        self._set_status("Backup verified. Keep the file somewhere safe.", kind="ok")
+                    elif operation == "restore":
+                        self._set_status("On your device, tap Review Windows backup and check the slots before confirming.", kind="ok")
                     self._sync()
                     if self._closing:
                         self._cancel_timers()
@@ -812,6 +837,8 @@ class SetupWindow:
         selection = self.device_combo.current()
         selected = 0 <= selection < len(self._device_options) and self._device_options[selection].get("status") == "device"
         enabled(self.install_button, self.state.can_install and selected)
+        enabled(self.backup_button, idle and selected and self.state.install_available)
+        enabled(self.restore_button, idle and selected and self.state.install_available)
         self._refresh_stage_hud()
 
     def copy_report(self) -> None:

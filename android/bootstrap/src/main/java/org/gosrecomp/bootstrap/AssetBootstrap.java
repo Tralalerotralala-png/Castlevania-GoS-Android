@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -18,7 +19,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/** Streaming, missing-only importer. Invoke while holding BootstrapGate's lock. */
+/** Streaming importer. Invoke while holding BootstrapGate's lock. */
 public final class AssetBootstrap {
     public interface Source { InputStream open(String path) throws IOException; }
     public interface Cancellation { boolean isCancelled(); }
@@ -86,6 +87,8 @@ public final class AssetBootstrap {
         int checked = 0;
         int hashed = 0;
         PayloadStamp.Stamp prior = PayloadStamp.read(internal, index.id, index.entries);
+        boolean upgrade = prior == null && PayloadStamp.previousIndex(internal, index.id);
+        BasicFileAttributes[] replacing = new BasicFileAttributes[index.entries.size()];
         long[] times = new long[index.entries.size()];
         // Complete existing-file verification before writing any new game file.
         for (int i = 0; i < index.entries.size(); i++) {
@@ -107,7 +110,19 @@ public final class AssetBootstrap {
                     else times[i] = after.lastModifiedTime().toMillis();
                 }
                 if (!trusted) {
-                    BasicFileAttributes after = verifyStable(target, entry, cancellation, hashBuffer, before);
+                    BasicFileAttributes after;
+                    try {
+                        after = verifyStable(target, entry, cancellation, hashBuffer, before);
+                    } catch (ExistingDataException mismatch) {
+                        // Only a previously prepared, different index may update the managed cache.
+                        // Never migrate the executable, saves, links or unindexed files.
+                        if (!upgrade || entry.isGameImage() || !before.isRegularFile()) throw mismatch;
+                        replacing[i] = before;
+                        missing.add(i);
+                        externalBytes += entry.bytes;
+                        progress.changed("checking", ++checked, index.entries.size());
+                        continue;
+                    }
                     times[i] = after.lastModifiedTime().toMillis();
                     hashed++;
                 }
@@ -168,8 +183,14 @@ public final class AssetBootstrap {
                     throw new IOException("Packaged game data was truncated while staging.");
                 }
                 target = target(internal, external, entry);
-                try {
-                    // Do not use REPLACE_EXISTING or ATOMIC_MOVE: the latter may replace a target.
+                if (replacing[i] != null) {
+                    BasicFileAttributes now = Files.readAttributes(target, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+                    if (!now.isRegularFile() || !PayloadStamp.sameFile(replacing[i], now)) throw new ExistingDataException();
+                    Files.move(stage, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                    written++;
+                    bytesWritten += entry.bytes;
+                } else try {
+                    // Never overwrite a file that appeared after the missing-file preflight.
                     Files.move(stage, target);
                     written++;
                     bytesWritten += entry.bytes;

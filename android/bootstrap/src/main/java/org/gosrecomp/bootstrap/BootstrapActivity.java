@@ -27,6 +27,11 @@ public final class BootstrapActivity extends Activity {
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final ExecutorService WORK = Executors.newSingleThreadExecutor();
     private static Job current;
+    private static boolean unityStarted;
+    private static int launchers;
+    private boolean registered;
+
+    static boolean gameActive() { return unityStarted || launchers > 0; }
     private TextView message;
     private ProgressBar progress;
     private Button retry;
@@ -37,6 +42,13 @@ public final class BootstrapActivity extends Activity {
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (SaveActivity.open || SaveActivity.writing) {
+            android.widget.Toast.makeText(this, "Close the save manager first.", android.widget.Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
+        registered = true;
+        launchers++;
         GameRuntimePolicy.install(getApplication());
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
@@ -72,7 +84,11 @@ public final class BootstrapActivity extends Activity {
     @Override protected void onResume() { super.onResume(); resumed = true; render(); }
     @Override protected void onPause() { resumed = false; super.onPause(); }
     @Override protected void onStop() { if (job != null) job.forget(this); super.onStop(); }
-    @Override protected void onDestroy() { if (job != null) job.forget(this); super.onDestroy(); }
+    @Override protected void onDestroy() {
+        if (registered) launchers--;
+        if (job != null) job.forget(this);
+        super.onDestroy();
+    }
     @Override public void onWindowFocusChanged(boolean focused) { super.onWindowFocusChanged(focused); if (focused) render(); }
 
     private void attachJob(boolean retryRequested) {
@@ -122,6 +138,7 @@ public final class BootstrapActivity extends Activity {
                         .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                 GameRuntimePolicy.handoffBegin();
                 startActivity(intent);
+                unityStarted = true;
                 GameRuntimePolicy.stage("unity_handoff_returned");
                 launched = true;
                 finish();
@@ -174,6 +191,7 @@ public final class BootstrapActivity extends Activity {
             try {
                 File external = app.getExternalFilesDir(null);
                 if (external == null) throw new IOException("Game storage is unavailable.");
+                SaveArchive.recover(external.toPath(), app.getFilesDir().toPath());
                 AssetBootstrap.Result result = BootstrapGate.prepare(app.getFilesDir().getCanonicalFile().toPath(),
                         // Resolve the OS-provided storage root, then check every app-owned descendant.
                         new File(external.getCanonicalFile(), "data/cache").toPath(),

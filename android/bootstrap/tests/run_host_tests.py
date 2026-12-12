@@ -24,7 +24,7 @@ def main():
         parser.error("A JDK with javac is required; no test has run")
     module = Path(__file__).resolve().parents[1]
     source = module / "src/main/java/org/gosrecomp/bootstrap"
-    files = [source / (name + ".java") for name in ("AssetIndex", "ApkPayloadSource", "AssetBootstrap", "PayloadStamp", "BootstrapGate", "ResumeWatchdog")]
+    files = [source / (name + ".java") for name in ("AssetIndex", "ApkPayloadSource", "AssetBootstrap", "PayloadStamp", "BootstrapGate", "ResumeWatchdog", "SaveArchive")]
     files.append(module / "tests/BootstrapTest.java")
     # Android's Files.getFileStore always throws SecurityException; desktop tests alone cannot catch it.
     for launcher in (source / "AssetBootstrap.java", module.parents[1] / "tools/local_checkpoint/PrepareActivity.java"):

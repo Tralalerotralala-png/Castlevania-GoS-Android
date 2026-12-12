@@ -29,6 +29,16 @@ final class PayloadStamp {
 
     static Path path(Path internal) { return internal.resolve(STAMP); }
 
+    static boolean previousIndex(Path internal, String indexId) {
+        Path stamp = path(internal);
+        if (!Files.isRegularFile(stamp, LinkOption.NOFOLLOW_LINKS)) return false;
+        try (DataInputStream input = new DataInputStream(Files.newInputStream(stamp, LinkOption.NOFOLLOW_LINKS))) {
+            long size = Files.size(stamp);
+            String old = input.readUTF();
+            return size >= 98 && (size - 66) % 16 == 0 && old.matches("[0-9a-f]{64}") && !old.equals(indexId);
+        } catch (IOException unreadable) { return false; }
+    }
+
     static Stamp read(Path internal, String indexId, List<AssetIndex.Entry> entries) {
         int count = entries.size();
         Path stamp = path(internal);

@@ -333,6 +333,20 @@ class SetupController:
         with self._busy():
             return self._devices(self._install_provider())
 
+    def saves(self, device_id: str, path: Path, *, restore: bool) -> dict:
+        from .saves import transfer
+        with self._busy():
+            provider = self._install_provider()
+            if not any(d["device_id"] == device_id and d["status"] == "device"
+                       for d in self._devices(provider)):
+                raise SetupError("Choose an authorized device and refresh the device list.")
+            def adb(*args):
+                return self._runner.run([str(provider.tool("adb")), "-s", device_id, *args],
+                                        cwd=provider.root, label="Save transfer", timeout=90)
+            if not restore:
+                require_private_directory(path.parent)
+            return transfer(adb, path, restore)
+
     def install(self, receipt_path: Path, device_id: str) -> dict:
         with self._busy():
             data_root = require_private_directory(self.data_root)
@@ -369,7 +383,14 @@ class SetupController:
                 sdk = shell("getprop", "ro.build.version.sdk")
                 if not sdk.isdigit() or int(sdk) < manifest["min_sdk"]:
                     raise SetupError("The selected phone's Android version is not supported by this APK.")
-                pagesize = shell("getconf", "PAGESIZE")
+                try:
+                    pagesize = shell("getconf", "PAGESIZE")
+                except SetupError:
+                    # Pie images may ship without getconf. Read the kernel's actual
+                    # page size from the shell process, never guess it from the API.
+                    page_line = shell("grep", "-m", "1", "^KernelPageSize", "/proc/self/smaps")
+                    match = re.fullmatch(r"KernelPageSize:\s+(4|16)\s+kB", page_line)
+                    pagesize = str(int(match[1]) * 1024) if match else ""
                 if pagesize not in ("4096", "16384") or (pagesize == "16384" and not receipt["audit"]["elf_16k_compatible"]):
                     raise SetupError("This build has not passed native alignment checks for the selected phone's memory-page size.")
                 # `pm path` returns nonzero for an absent package. A successful
@@ -388,7 +409,7 @@ class SetupController:
                         certs = self._runner.run(self._signer(provider) + ["verify", "--print-certs", str(installed)],
                                                  cwd=provider.root, label="Existing signer verification", timeout=600)
                         if signer_digest(certs) != receipt["certificate_sha256"]:
-                            raise SetupError("The installed app uses a different signing key. It was left intact; setup will never uninstall it to force an update.")
+                            raise SetupError("The installed app uses a different signing key. Use the original builder and device. Back up saves before switching. Do not uninstall.")
                         old_text = self._runner.run([str(provider.tool("aapt2")), "dump", "badging", str(installed)],
                                                     cwd=provider.root, label="Installed version verification", timeout=120)
                         old = parse_badging(old_text, provider.package_id, enforce_launcher=False)
@@ -400,6 +421,13 @@ class SetupController:
                         if isinstance(recorded, str) and recorded != proposed_digest:
                             raise SetupError("The APK payload index does not match its build receipt. Installation was stopped.")
                         transition = payload_transition(previous_rows, proposed_rows)
+                        if not transition["compatible"] and manifest["version_code"] >= 117:
+                            old_rows = {name.casefold(): (digest, size, name) for digest, size, name in previous_rows}
+                            # v17 can refresh indexed cache files, never the original executable.
+                            if all((name.startswith(("ab/", "Movie/")) and old_rows[name.casefold()][2] == name)
+                                   or old_rows[name.casefold()] == (digest, size, name)
+                                   for digest, size, name in proposed_rows if name.casefold() in old_rows):
+                                transition = {"compatible": True, "kind": "cache-refresh"}
                         if not transition["compatible"]:
                             raise SetupError("This build changes game files that are already prepared. Installation was stopped before any phone writes. The installed app and existing files were left intact.")
                         payload_state = transition["kind"]

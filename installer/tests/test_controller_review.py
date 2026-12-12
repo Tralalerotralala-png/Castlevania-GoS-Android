@@ -93,6 +93,18 @@ class ControllerReviewTests(unittest.TestCase):
             self.controller.install(Path(result["receipt_path"]), "SYNTHETIC")
         self.assertFalse(any("install" in args or "-d" in args for args in self.runner.calls))
 
+    def test_android_without_getconf_uses_measured_kernel_page_size(self):
+        result = self.fixture.build()
+        original = self.runner.run
+        def no_getconf(argv, **kwargs):
+            if "getconf" in argv:
+                raise SetupError("getconf: not found")
+            if "/proc/self/smaps" in argv:
+                return "KernelPageSize:        4 kB\n"
+            return original(argv, **kwargs)
+        self.runner.run = no_getconf
+        self.assertEqual(self.controller.install(Path(result["receipt_path"]), "SYNTHETIC")["status"], "installed")
+
     def test_unrecognized_memory_page_size_is_not_assumed_compatible(self):
         result = self.fixture.build()
         original = self.runner.run
