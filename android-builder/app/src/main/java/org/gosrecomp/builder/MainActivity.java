@@ -2,7 +2,8 @@ package org.gosrecomp.builder;
 
 import android.app.Activity;
 import android.content.Intent;
-import android.content.res.AssetFileDescriptor;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -34,6 +35,7 @@ public class MainActivity extends Activity {
     private static final String TAG = "GoSBuilder";
     private static final int REQ_PICK_IPA = 1001;
     private static final String RUNTIME_ASSET = "runtime/android-runtime.zip";
+    private static final String GAME = "org.gosrecomp.android";
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private Uri selectedIpaUri;
@@ -62,7 +64,7 @@ public class MainActivity extends Activity {
         checkBuiltApk();
         runStartupSelfCheck();
 
-        String testIpa = getIntent() != null ? getIntent().getStringExtra("test_ipa_path") : null;
+        String testIpa = BuildConfig.DEBUG && getIntent() != null ? getIntent().getStringExtra("test_ipa_path") : null;
         if (testIpa != null && !testIpa.isEmpty()) {
             File f = new File(testIpa);
             if (f.isFile()) {
@@ -167,6 +169,15 @@ public class MainActivity extends Activity {
         installButton.setEnabled(false);
         installButton.setOnClickListener(v -> installBuiltApk());
         card.addView(installButton);
+        Button saves = makeButton("Back up or restore saves", emerald, text);
+        saves.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent().setClassName(GAME, "org.gosrecomp.bootstrap.SaveActivity"));
+            } catch (android.content.ActivityNotFoundException | SecurityException unavailable) {
+                statusLabel.setText("Requires an updated game. For older versions use USB backup in the Windows builder. Do not uninstall.");
+            }
+        });
+        card.addView(saves);
 
         TextView note = new TextView(this);
         note.setText("Runs completely offline on your phone. Requires ~5 GB free space during conversion.");
@@ -222,7 +233,8 @@ public class MainActivity extends Activity {
 
     private void checkBuiltApk() {
         File candidate = outputApkPath();
-        if (candidate.isFile() && candidate.length() > 1024 * 1024) {
+        PackageInfo info = getPackageManager().getPackageArchiveInfo(candidate.getPath(), 0);
+        if (isCurrentGame(info)) {
             builtApkFile = candidate;
             installButton.setEnabled(true);
         }
@@ -344,13 +356,7 @@ public class MainActivity extends Activity {
     private File extractRuntimeAssetIfNeeded() throws Exception {
         File out = new File(getFilesDir(), "runtime/android-runtime.zip");
         out.getParentFile().mkdirs();
-        long assetLen = -1;
-        try (AssetFileDescriptor afd = getAssets().openFd(RUNTIME_ASSET)) {
-            assetLen = afd.getLength();
-        } catch (Throwable ignored) {}
-        if (out.isFile() && assetLen > 0 && out.length() == assetLen) {
-            return out;
-        }
+        // Re-extract once per build. An update may replace the runtime with one of identical size.
         runOnUiThread(() -> statusLabel.setText("Unpacking bundled Android runtime…"));
         File tmp = new File(out.getParentFile(), "android-runtime.zip.tmp");
         try (InputStream in = getAssets().open(RUNTIME_ASSET);
@@ -361,10 +367,8 @@ public class MainActivity extends Activity {
                 fos.write(buf, 0, n);
             }
         }
-        if (out.exists()) out.delete();
-        if (!tmp.renameTo(out)) {
-            throw new IllegalStateException("Could not write runtime archive.");
-        }
+        java.nio.file.Files.move(tmp.toPath(), out.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         return out;
     }
 
@@ -383,7 +387,40 @@ public class MainActivity extends Activity {
         return dst;
     }
 
+    private static boolean isCurrentGame(PackageInfo info) {
+        return info != null && GAME.equals(info.packageName) && info.versionCode == 117
+                && "1.4.2-recompv17".equals(info.versionName);
+    }
+
     private void installBuiltApk() {
+        if (busy || builtApkFile == null) return;
+        setBusy(true);
+        statusLabel.setText("Checking the APK and your current installation…");
+        executor.execute(() -> {
+            try {
+                PackageManager pm = getPackageManager();
+                PackageInfo next = pm.getPackageArchiveInfo(builtApkFile.getPath(), 0);
+                if (!isCurrentGame(next)) throw new IllegalStateException("Rebuild the game with this builder first.");
+                byte[] signer = LocalApkSigner.verify(this, builtApkFile);
+                try {
+                    PackageInfo installed = pm.getPackageInfo(GAME, PackageManager.GET_SIGNATURES);
+                    if (installed.signatures == null || installed.signatures.length != 1 ||
+                            !java.util.Arrays.equals(signer, installed.signatures[0].toByteArray())) {
+                        throw new IllegalStateException("This game uses another signing key. Use the original builder and device. Back up saves before switching. Do not uninstall.");
+                    }
+                    if (installed.versionCode > next.versionCode)
+                        throw new IllegalStateException("A newer game is installed. Downgrade stopped.");
+                } catch (PackageManager.NameNotFoundException freshInstall) {
+                    // No existing installation.
+                }
+                runOnUiThread(() -> { setBusy(false); requestInstall(); });
+            } catch (Exception error) {
+                runOnUiThread(() -> { setBusy(false); statusLabel.setText("Install stopped. " + error.getMessage()); });
+            }
+        });
+    }
+
+    private void requestInstall() {
         if (builtApkFile == null || !builtApkFile.isFile()) return;
         if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
             Intent perm = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,

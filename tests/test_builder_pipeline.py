@@ -105,21 +105,20 @@ class BuilderPipelineTests(unittest.TestCase):
         status = ondev.self_check()
         self.assertTrue(status.startswith("ok UnityPy="), status)
 
-        manifest = (
-            "1.4.2-recompv1".encode("utf-16le")
-            + b"\x08\x00\x00\x10\x65\x00\x00\x00"
-        )
-        nested = io.BytesIO()
-        with zipfile.ZipFile(nested, "w") as base:
-            base.writestr("AndroidManifest.xml", manifest)
-        patched = ondev._patch_base_resource_identity(nested.getvalue())
-        with zipfile.ZipFile(io.BytesIO(patched)) as base:
-            result = base.read("AndroidManifest.xml")
-        self.assertIn("1.4.2-recompv16".encode("utf-16le"), result)
-        self.assertIn(b"\x08\x00\x00\x10\x74\x00\x00\x00", result)
-        prior = "1.4.2-recompv15".encode("utf-16le") + b"\x08\x00\x00\x10\x73\x00\x00\x00"
-        with zipfile.ZipFile(io.BytesIO(ondev._patch_base_resource_identity(nested.getvalue()))) as base:
-            self.assertIn("1.4.2-recompv16".encode("utf-16le"), base.read("AndroidManifest.xml"))
+        def resources(version):
+            data = ("org.gosrecomp.android\0org.gosrecomp.bootstrap.SaveActivity\0" +
+                    version + "\0").encode("utf-16le") + b"\x08\x00\x00\x10\x75\x00\x00\x00"
+            nested = io.BytesIO()
+            with zipfile.ZipFile(nested, "w") as base:
+                base.writestr("AndroidManifest.xml", struct.pack("<II", 0x80003, len(data)+8) + data)
+                base.writestr("resources.arsc", b"table")
+            return nested.getvalue()
+
+        for version in ("1.4.2-recompv1", "1.4.2-recompv15", "1.4.2-recompv16", "1.4.2-recompv170"):
+            with self.assertRaises(RuntimeError):
+                ondev._checked_base_resources(resources(version))
+        current = resources("1.4.2-recompv17")
+        self.assertEqual(ondev._checked_base_resources(current), current)
 
         with tempfile.TemporaryDirectory() as td:
             out_zip = Path(td) / "aligned.apk"

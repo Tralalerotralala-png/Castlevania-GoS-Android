@@ -31,8 +31,9 @@ class BuilderVersionTests(unittest.TestCase):
 
     def test_portable_readme_names_same_builder_version(self):
         text = (ROOT / "installer" / "tools" / "package_portable.py").read_text(encoding="utf-8")
-        self.assertIn("Builder v1.1.4", text)
-        self.assertIn("BUILDER VERSION 1.1.4", text)
+        version = (ROOT / "installer/gos_setup/__init__.py").read_text(encoding="utf-8").split('__version__ = "')[1].split('"')[0]
+        self.assertIn(f"Builder v{version}", text)
+        self.assertIn(f"BUILDER VERSION {version}", text)
 
 
 if __name__ == "__main__":

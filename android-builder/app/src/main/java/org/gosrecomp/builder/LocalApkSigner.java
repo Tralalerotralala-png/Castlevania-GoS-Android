@@ -78,12 +78,26 @@ final class LocalApkSigner {
                 .setV3SigningEnabled(true)
                 .build();
         signer.sign();
-        if (signedApk.exists() && !signedApk.delete()) {
-            throw new IllegalStateException("Could not replace existing signed APK.");
+        verify(context, tmpOut);
+        java.nio.file.Files.move(tmpOut.toPath(), signedApk.toPath(),
+                java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    static byte[] verify(Context context, File apk) throws Exception {
+        ApkVerifier.Result result = new ApkVerifier.Builder(apk)
+                .setMinCheckedPlatformVersion(26).build().verify();
+        KeyStore ks = KeyStore.getInstance("PKCS12");
+        try (FileInputStream in = context.openFileInput(KEYSTORE_NAME)) {
+            ks.load(in, STORE_PASS);
         }
-        if (!tmpOut.renameTo(signedApk)) {
-            throw new IllegalStateException("Could not finalize signed APK.");
+        Certificate cert = ks.getCertificate(KEY_ALIAS);
+        if (!result.isVerified() || !result.isVerifiedUsingV2Scheme()
+                || !result.isVerifiedUsingV3Scheme() || result.getSignerCertificates().size() != 1
+                || !result.getSignerCertificates().get(0).equals(cert)) {
+            throw new IllegalStateException("Signature check failed. Your previous APK is unchanged.");
         }
+        return cert.getEncoded();
     }
 
     static String selfTest(Context context) throws Exception {

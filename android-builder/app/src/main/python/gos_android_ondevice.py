@@ -587,38 +587,19 @@ def _aligned_zipinfo(zout: zipfile.ZipFile, arcname: str, align: int = 4) -> zip
     return info
 
 
-def _patch_base_resource_identity(base_res_bytes: bytes) -> bytes:
-    """Advance the packaged game's install identity while preserving compiled resources."""
-    source = zipfile.ZipFile(io.BytesIO(base_res_bytes), "r")
-    output = io.BytesIO()
-    with zipfile.ZipFile(output, "w") as patched_zip:
-        for info in source.infolist():
-            data = source.read(info.filename)
-            if info.filename == "AndroidManifest.xml":
-                data = _patch_manifest_identity(data)
-            patched_zip.writestr(info, data)
-    return output.getvalue()
-
-
-def _patch_manifest_identity(manifest_bytes: bytes) -> bytes:
-    old_names = (
-        "1.4.2-recompv1".encode("utf-16le"),
-        "1.4.2-recompv15".encode("utf-16le"),
-    )
-    new_name = "1.4.2-recompv16".encode("utf-16le")
-    old_name = next((name for name in sorted(old_names, key=len, reverse=True) if manifest_bytes.count(name) == 1), None)
-    if old_name is None:
-        raise RuntimeError("Bundled base resource APK has an unexpected version name.")
-    patched = manifest_bytes.replace(old_name, new_name)
-    old_codes = (
-        b"\x08\x00\x00\x10\x65\x00\x00\x00",
-        b"\x08\x00\x00\x10\x73\x00\x00\x00",
-    )
-    new_code = b"\x08\x00\x00\x10\x74\x00\x00\x00"
-    old_code = next((code for code in old_codes if patched.count(code) == 1), None)
-    if old_code is None:
-        raise RuntimeError("Bundled base resource APK has an unexpected version code.")
-    return patched.replace(old_code, new_code)
+def _checked_base_resources(base_res_bytes: bytes) -> bytes:
+    """Use aapt2's compiled game manifest verbatim. Never resize binary XML strings."""
+    with zipfile.ZipFile(io.BytesIO(base_res_bytes)) as base:
+        manifest = base.read("AndroidManifest.xml")
+        if (base.namelist().count("AndroidManifest.xml") != 1
+                or base.getinfo("resources.arsc").file_size == 0
+                or manifest[:4] != b"\x03\x00\x08\x00"
+                or int.from_bytes(manifest[4:8], "little") != len(manifest)
+                or any((s + "\0").encode("utf-16le") not in manifest for s in
+                       ("org.gosrecomp.android", "1.4.2-recompv17", "org.gosrecomp.bootstrap.SaveActivity"))
+                or b"\x08\x00\x00\x10\x75\x00\x00\x00" not in manifest):
+            raise RuntimeError("Game resources are outdated. Update the builder and try again.")
+    return base_res_bytes
 
 
 def build_from_ipa(
@@ -651,7 +632,7 @@ def build_from_ipa(
 
     with zipfile.ZipFile(runtime_zip_path, "r") as zrt:
         vda_template = zrt.read("vda_16003.assets")
-        base_res_bytes = _patch_base_resource_identity(zrt.read("base_res.apk"))
+        base_res_bytes = _checked_base_resources(zrt.read("base_res.apk"))
 
         data_src = app_dir / "Data"
         raw_ab_src = data_src / "Raw" / "ab"
