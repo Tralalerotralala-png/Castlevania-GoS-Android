@@ -303,6 +303,28 @@ public final class BootstrapTest {
                 check(Arrays.equals(ASSET, Files.readAllBytes(save)), "save preserved");
                 check(install(base, changed, changed).copied == 0, "repeat launch");
             });
+            test("upgrade rechecks a transient cache timestamp once and still rejects persistent drift", () -> {
+                for (boolean persistent : new boolean[]{false, true}) {
+                    Path base = directory("upgrade-retry-" + persistent);
+                    install(base, payload(), payload());
+                    Path asset = base.resolve("external/ab/a.ab");
+                    LinkedHashMap<String, byte[]> changed = payload();
+                    changed.put("ab/a.ab", new byte[]{7});
+                    AtomicInteger counter = new AtomicInteger();
+                    java.io.File updated = apk(base, changed, changed).toFile();
+                    Checked prepare = () -> BootstrapGate.prepare(base.resolve("private"), base.resolve("external"),
+                            updated, AssetBootstrap.NEVER_CANCELLED, (phase, done, count) -> {
+                                if (phase.equals("checking") && done == count && (counter.incrementAndGet() == 1 || persistent)) {
+                                    try { modifyAsset(asset, ASSET); }
+                                    catch (IOException e) { throw new AssertionError(e); }
+                                }
+                            });
+                    if (persistent) fails(AssetBootstrap.ExistingDataException.class, prepare);
+                    else prepare.run();
+                    check(counter.get() == 2, "exactly one recheck");
+                    check(Arrays.equals(Files.readAllBytes(asset), persistent ? ASSET : new byte[]{7}), "cache contents");
+                }
+            });
             test("all existing files preflight before any new writes", () -> {
                 Path base = directory("mismatch"); Files.createDirectories(base.resolve("external/ab"));
                 Files.write(base.resolve("external/ab/a.ab"), new byte[]{9});
