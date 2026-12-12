@@ -5,7 +5,13 @@ produces the Android ARM64 bridge, bootstrap importer, installer and clean-room
 diagnostic tools. It does not contain the original game payload, donor archive,
 translated game objects, signing keys or private Unity distribution.
 
-## Current checkpoint — 2026-12-06
+## v1.1.5 startup and installation checks
+
+Both builders target `1.4.2-recompv17` (117). The importer change is `12d6627`, the emulator startup change is `61e99a6`, and `3626b47` includes the complete launcher in CI and the local checkpoint compiler. The v17 game needs to be rebuilt and installed for launcher fixes to take effect. Keep the installed signing key and back up saves first.
+
+Run the emulator checks in [the release runbook](docs/RELEASE_RUNBOOK.md) before rebuilding both packages. Check the final resource data offset from the ZIP **local header**. Its padding can differ from the central directory. Keep each launcher build tied to its own signed APK and receipt.
+
+## Earlier checkpoint — 2026-12-06
 
 - Supported donor: iOS 1.4.2, Unity 2020.3.30f1, IL2CPP metadata
   v27. `UnityFramework` SHA-256 is
@@ -191,11 +197,11 @@ Before changing a builder or publishing an APK, read the current `Agent Progress
 
 ## Builder identity and packaging gates
 
-- The current game identity is `1.4.2-recompv16` with Android `versionCode=116`. Update both builder implementations and verify the final generated APK with `aapt dump badging`.
+- The v1.1.5 game identity is `1.4.2-recompv17` with Android `versionCode=117`. Update both builder implementations and verify the final generated APK with `aapt dump badging`.
 - The Windows builder's default identity is in `tools/builder/gos_builder.py`. The Android builder packages a nested `base_res.apk` inside `assets/runtime/android-runtime.zip`. Patch the inner `AndroidManifest.xml`, never the outer runtime ZIP bytes. Match the longest prior identity first so `recompv1` cannot accidentally match `recompv15` and corrupt the compiled string pool.
 - The Android runtime base must be the game resource package. A builder-shell `base_res.apk` is invalid for donor-to-game conversion. Verify its manifest package is `org.gosrecomp.android` before packaging.
 - After every builder rebuild, inspect the actual final artifacts, not only source or signatures. Run `aapt dump badging` on both generated game APKs, verify v2/v3 signatures, and open the APK with a ZIP reader.
 - Test a fresh IPA conversion with each builder. For an upgrade test, use the same signing identity as the installed v15 package, run `adb install -r`, and verify the package version plus a readable save file after launch. Never clear the game package or save directory during this check.
 - Clear only the Android builder's own cache when testing a fresh runtime. A stale `files/runtime/android-runtime.zip` can hide a broken packaged base resource.
-- Upload the exact rebuilt Windows ZIP and Android builder APK to the v1.1.4 draft. Publish only after both builders have emitted valid v16 APKs and the normal upgrade test has passed.
+- Upload the exact rebuilt Windows ZIP and Android builder APK to the matching draft only after verification. Publish only after both builders have emitted valid v17 APKs and the upgrade, save and gameplay tests have passed.
 

@@ -4,7 +4,7 @@
 Based on [GoSRecomp by BLSNCVS](https://github.com/BLSNCVS/Castlevania-Grimoire-of-Souls-Recomp), inspired by [Unleashed Recompiled](https://github.com/hedge-dev/UnleashedRecomp).
 
 > **You need your own copy of the game:** the unmodified **iOS 1.4.2** `.ipa`.
-> This repository contains **no** copyrighted game files (art, sound, text, original binaries, or save data). You must supply your own lawfully obtained iOS 1.4.2 `.ipa` on your own PC. Please do not ask for or share game files. Not affiliated with Konami, Apple, or Unity.
+> This repository contains **no** copyrighted game files (art, sound, text, original binaries, or save data). You must supply your own lawfully obtained iOS 1.4.2 `.ipa` on your PC or phone. Please do not ask for or share game files. Not affiliated with Konami, Apple, or Unity.
 
 ## Why this exists
 
@@ -28,7 +28,7 @@ This project brings the complete, self-contained **iOS 1.4.2** edition natively 
 
 ### Generated APK release identity
 
-The current release generates `1.4.2-recompv16` APKs. Users supply their own iOS 1.4.2 `.ipa`; it stays on their computer and is never uploaded.
+Builder 1.1.5 creates game version `1.4.2-recompv17`. Rebuild and install the game to get the changes. Your iOS 1.4.2 file stays on your device.
 
 ### What you need before starting
 - A **Windows 10 or 11 (64-bit) PC**.
@@ -39,7 +39,7 @@ The current release generates `1.4.2-recompv16` APKs. Users supply their own iOS
 ### Steps
 1. **Download the Windows setup & builder package:**
    - Open the [**Releases**](../../releases) page on GitHub.
-   - Download **`GoSRecomp-Android-v1.1.4-Windows-x64.zip`** (do **not** download "Source code" unless you are a developer building from source).
+   - Download **`GoSRecomp-Android-v1.1.5-Windows-x64.zip`** (do **not** download "Source code" unless you are a developer building from source).
    - Right-click the `.zip` file -> **Extract All...** into a new, empty folder on your PC (for example, `C:\GoSSetup`). Keep `GoSSetup.exe` and the `providers` folder together in that extracted folder.
 2. **Open `GoSSetup.exe`:**
    - Double-click **`GoSSetup.exe`** inside that extracted folder.
@@ -59,12 +59,12 @@ The current release generates `1.4.2-recompv16` APKs. Users supply their own iOS
 
 > **Android builder download:** Download the latest builder from the [Releases](../../releases) page.
 
-1. Download **`GoSBuilder-Android-v1.1.4-arm64.apk`** from the [**Releases**](../../releases) page directly on your phone (Android 8.0+ ARM64, ~5 GB free space recommended during conversion) and install it.
+1. Download **`GoSBuilder-Android-v1.1.5-arm64.apk`** from the [**Releases**](../../releases) page directly on your phone (Android 8.0+ ARM64, ~5 GB free space recommended during conversion) and install it.
 2. Open **GoSRecomp Builder**, tap **1. Select iOS 1.4.2 .ipa**, and pick your unmodified **iOS 1.4.2** `.ipa` file.
 3. Tap **2. Build GoSRecomp.apk** and wait a few minutes while it converts your game assets/shaders locally and signs the APK with your phone's local key.
 4. Tap **3. Install GoSRecomp.apk** when finished (allow "Install unknown apps" for GoSRecomp Builder if prompted).
 
-## Back up and restore saves (1.1.5 candidate)
+## Back up and restore saves
 
 Close the game first. Keep your `.gosbak` file somewhere private, outside the game folder.
 

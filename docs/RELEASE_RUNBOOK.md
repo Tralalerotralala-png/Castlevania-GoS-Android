@@ -61,6 +61,10 @@ Run these checks against the **final signed APK**:
 
 ### Gate C — Upgrade and save recovery (both builders)
 
+Before moving multi-gigabyte files, run `python android/bootstrap/tests/run_art_checks.py --serial <emulator>` with a JDK on PATH and ANDROID_HOME set. Use `--api 30 --build-tools 30.0.2` for the older toolchain. The test uploads a temporary DEX, runs real filesystem and virtual memory checks on x86_64 Android, then removes it. It does not install the game. This catches missing Android API fields that compile against newer SDKs.
+
+For translated ARM64 startup, distinguish `bridge_layout_reserved` from `bridge_layout_clear`. Verify the mapped library with `bridge_runtime_separate` and inspect the actual Continue menu. A reservation or a successful compile alone proves neither startup nor gameplay. Use a second cold start and recheck the save. Time `preparation_begin` to `preparation_complete` separately for fresh and cached runs, then measure time to the first usable menu. Avoid concurrent APK transfers during timing.
+
 1. Compile the launcher once. Package the same DEX in both runtimes. Generate Android base resources with the Windows resource generator and candidate version. Check that the compiled manifest registers `org.gosrecomp.bootstrap.SaveActivity` and that the DEX contains the class. Never patch the length of a compiled manifest string.
 2. Run the bootstrap tests before large transfers. Start the Android conversion while the Windows builder runs in a separate directory. Check both output APKs for version, signing identity, payload index and launcher. Finish concurrent work before timing gameplay.
 3. With the game closed, back up a populated test profile in Windows. Check an in-place update over the previous release, including changed cached assets. Compare backup bytes before and after installation, before starting Unity. Also test refusal of a different key and a downgrade. Never uninstall to make a test pass.
