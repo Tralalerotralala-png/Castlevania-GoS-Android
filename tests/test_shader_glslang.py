@@ -14,6 +14,15 @@ sys.path.insert(0, str(REPO / "tools" / "shaders"))
 import msl2gles3  # noqa: E402
 
 
+def sampler_probe(version):
+    declarations = [f"#version {version} es", "precision highp float;",
+                    msl2gles3._select_helpers(""), "uniform vec4 values[52];"]
+    declarations.extend(f"UNITY_LOCATION({i}) uniform sampler2D tex{i};" for i in range(3))
+    declarations.append("out vec4 color; void main(){color=values[int(gl_FragCoord.x)%52];")
+    declarations.extend(f"color += texture(tex{i}, vec2(0.5));" for i in range(3))
+    return "\n".join(declarations + ["}"])
+
+
 class ShaderGlslangTests(unittest.TestCase):
     def test_representative_translated_stages_validate(self):
         tool = shutil.which("glslangValidator")
@@ -40,6 +49,10 @@ class ShaderGlslangTests(unittest.TestCase):
             f.write_text(fragment, encoding="utf-8")
             for stage, path in (("vert", v), ("frag", f)):
                 result = subprocess.run([tool, "-S", stage, str(path)], capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            for version in (300, 310):
+                f.write_text(sampler_probe(version), encoding="utf-8")
+                result = subprocess.run([tool, "-S", "frag", str(f)], capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 

@@ -316,9 +316,19 @@ precision highp sampler2DShadow;
 precision highp samplerCubeShadow;
 precision highp sampler2DArrayShadow;
 #define HLSLCC_ENABLE_UNIFORM_BUFFERS 1
+#if HLSLCC_ENABLE_UNIFORM_BUFFERS
 #define UNITY_UNIFORM
-#define UNITY_LOCATION(x)
+#else
+#define UNITY_UNIFORM uniform
+#endif
+#define UNITY_SUPPORTS_UNIFORM_LOCATION 1
+#if UNITY_SUPPORTS_UNIFORM_LOCATION && __VERSION__ >= 310
+#define UNITY_LOCATION(x) layout(location = x)
 #define UNITY_BINDING(x) layout(binding = x, std140)
+#else
+#define UNITY_LOCATION(x)
+#define UNITY_BINDING(x) layout(std140)
+#endif
 #define fma(a, b, c) ((a) * (b) + (c))
 #define saturate(x) clamp((x), 0.0, 1.0)"""
 
