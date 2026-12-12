@@ -93,6 +93,20 @@ Info** button labels, live gameplay controls, and button remapping using a
 remains ongoing. The new legacy-InputManager Submit alias still needs a fresh
 APK install and focused-menu acceptance check on hardware.
 
+## Optional WineDroid smoke testing
+
+[WineDroid](https://winedroid.soham.sh/demo/) is an experimental compatibility
+layer that runs selected Android apps in a browser or native desktop build. It
+is useful for small Android UI and package smoke tests, but it is not a
+replacement for a real ARM64 phone or emulator. The browser build does not
+support Android native `.so` libraries, which the generated game APK needs.
+
+Use WineDroid only with a tiny synthetic test APK or a non-game helper APK.
+Never paste the iOS donor, `GoSRecomp.apk`, a generated game payload, saves, or
+private runtime artifacts into the public demo. A WineDroid result is
+supplemental evidence and cannot pass the device gameplay, GPU, save or release
+gates.
+
 ## Source-to-APK boundaries
 
 1. `installer/gos_setup/donor.py` authenticates the local IPA archive, ARM64

@@ -74,6 +74,19 @@ For translated ARM64 startup, distinguish `bridge_layout_reserved` from `bridge_
 
 For a large emulator test install, if streamed ADB stalls, use a unique path under `/data/local/tmp` and `adb push`. Verify its SHA-256 before `pm install -r` and remove only that temporary file afterwards. For an isolated graphics test, check that the manifest, resource package and runtime data paths all use the test package before transferring the APK. Keep diagnostic builds separate from release assets.
 
+### Optional WineDroid smoke test
+
+The [WineDroid browser demo](https://winedroid.soham.sh/demo/) can provide a
+quick package and basic Android-UI smoke test. It runs an experimental Android
+compatibility layer in WebAssembly. The browser build does not support native
+Android `.so` libraries, so it cannot validate the generated ARM64 game APK,
+Unity presentation, GLES behavior, saves or controller input.
+
+Use only a small synthetic or non-game helper APK. Do not upload the donor IPA,
+the generated game APK, game assets, saves or private runtime files. Record a
+WineDroid result as supplemental evidence only. It never substitutes for the
+BlueStacks and authorized hardware gates above.
+
 ### Isolating startup graphics errors
 
 Compile `tools/local_checkpoint/norm16_probe.c` for the emulator's native ABI with the Android NDK and link `-lGLESv3 -lEGL`. Run it separately from the game. Exit 1 identifies a driver that advertises normalized 16-bit textures but rejects a valid upload. The 8-bit and floating-point control uploads must both pass. Compare the log timestamps with Unity startup and the first effects callback. The standalone result alone cannot identify the cause of a later plug-in error.
