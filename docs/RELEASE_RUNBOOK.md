@@ -14,7 +14,7 @@ This runbook documents the incremental patch paths and **blocking** pre-release 
 | Windows provider config (`providers/default.json`) | Edit `providers/default.json`, update `BUILD_INFO.json` (`bytes` / `sha256` for modified files), re-zip stage folder into `GoSRecomp-Android-<ver>-Windows-x64.zip`, write `.sha256`. Also update the generator script if kept out of repo. | `GoSSetup.exe`, `gos_builder.exe`, `android-runtime.zip`, `tools/` |
 | Windows builder Python (`tools/builder/gos_builder.py` / `tools/shaders/*.py`) | Rebuild only `gos_builder.exe` with PyInstaller, update `"gos_builder.exe"` hash in `providers/default.json` and `BUILD_INFO.json`, re-zip and write `.sha256`. | `GoSSetup.exe`, `android-runtime.zip`, `tools/` |
 | Android builder Python (`android-builder/app/src/main/python/*.py`) | Compile modified `.py` -> `.pyc` using **Python 3.12** (bytecode magic `cb0d0d0a`, `optimize=0`), replace `.pyc` inside `assets/chaquopy/app.imy`, update `app.imy` SHA-1 in `assets/chaquopy/build.json`, preserve entry compression (`app.imy` and `resources.arsc` must stay `ZIP_STORED`), run `zipalign -f -p 4`, sign with `gos-builder-release.p12` (`apksigner.jar`), write `.sha256`. | CI Gradle APK base, Chaquopy `.so` libs, Java classes, `android-runtime.zip` |
-| Android runtime (`libil2cpp.so` / `classes.dex` / `libunity.so`) | Update only the changed entry inside `runtime/android-runtime.zip`, refresh `"runtime/android-runtime.zip"` in `providers/default.json` + `BUILD_INFO.json` (Windows), and apply the same entry change separately to the Android builder�s own `assets/runtime/android-runtime.zip`, preserving its Android-only `base_res.apk` before `zipalign` + `apksigner`. | `GoSSetup.exe`, `gos_builder.exe`, Chaquopy `app.imy`, `tools/` |
+| Android runtime (`libil2cpp.so` / `classes.dex` / `libunity.so`) | Update only the changed entry inside `runtime/android-runtime.zip`, refresh `"runtime/android-runtime.zip"` in `providers/default.json` + `BUILD_INFO.json` (Windows), and apply the same entry change separately to the Android builder's own `assets/runtime/android-runtime.zip`, preserving its Android-only `base_res.apk` before `zipalign` + `apksigner`. | `GoSSetup.exe`, `gos_builder.exe`, Chaquopy `app.imy`, `tools/` |
 
 > **Chaquopy invariant:** Inside `GoSBuilder-Android-*.apk`, `assets/chaquopy/app.imy` contains **only compiled `.pyc` modules**, not `.py` source files on disk. Never assume `Path(__file__).read_bytes()` or sibling `.py` filenames exist on disk inside Python code executed in the Android builder APK — always support `loader.get_data(origin)` / `loader.get_code(...)` / disk-file fallback (as in `_pipeline_fingerprint()`).
 
@@ -57,6 +57,14 @@ Run these checks against the **final signed APK**:
    - Also run the same `_pipeline_fingerprint()` check directly against the source file in `android-builder/app/src/main/python/`.
 
 ---
+
+### Gate C — Upgrade and save recovery (both builders)
+
+1. Compile the launcher once. Package the same DEX in both runtimes. Generate Android base resources with the Windows resource generator and candidate version. Check that the compiled manifest registers `org.gosrecomp.bootstrap.SaveActivity` and that the DEX contains the class. Never patch the length of a compiled manifest string.
+2. Run the bootstrap tests before large transfers. Start the Android conversion while the Windows builder runs in a separate directory. Check both output APKs for version, signing identity, payload index and launcher. Finish concurrent work before timing gameplay.
+3. With the game closed, back up a populated test profile in Windows. Check an in-place update over the previous release, including changed cached assets. Compare backup bytes before and after installation, before starting Unity. Also test refusal of a different key and a downgrade. Never uninstall to make a test pass.
+4. On BlueStacks, test Android file export and import, USB staging and confirmation, cancellation, a damaged backup, and undo. Use a disposable profile for changes. Check launch, load the restored game, and inspect the affected results screen before claiming the text issue is fixed.
+5. Keep backups, images, device IDs and raw logs out of release artifacts. Record only outcomes. A successful build, shader link or frame counter alone cannot pass the gameplay checks.
 
 ## 3. Release Publishing & PowerShell Rules
 

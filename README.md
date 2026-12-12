@@ -19,7 +19,7 @@ This project brings the complete, self-contained **iOS 1.4.2** edition natively 
 - **Native OpenGL ES 3.0 rendering:** Metal-to-GLES 3.0 shader pipeline with post-processing, bloom, and the full recompiled SPFX particle effects runtime.
 - **60 fps pacing, touch & controller support:** locked 60 Hz presentation timing, Android touch input, officially tested Android controller support (Xbox, PlayStation, and Nintendo layouts with button remapping and crisp glyph icons), and every language the game shipped with.
 - **Modern Android compatibility:** `arm64-v8a` only (Android 8.0 / API 26+), supporting both 4 KiB and 16 KiB device memory page sizes.
-- **Save-safe setup & first-launch importer:** `BootstrapActivity` verifies file checksums before launch, updates missing files only, and keeps your local saves intact across updates.
+- **Game updates** — Use the same builder and device you used for the original installation. Keep your signing key and back up your saves before switching devices.
 - **Portable Windows setup app (`GoSSetup.exe`):** retro 16-bit gothic pixel-art GUI for checking your iOS 1.4.2 `.ipa`, organizing builds, signing APKs locally, and optionally installing directly to your phone over USB.
 
 ## How to set it up (Step-by-Step)
@@ -61,6 +61,17 @@ The current release generates `1.4.2-recompv16` APKs. Users supply their own iOS
 2. Open **GoSRecomp Builder**, tap **1. Select iOS 1.4.2 .ipa**, and pick your unmodified **iOS 1.4.2** `.ipa` file.
 3. Tap **2. Build GoSRecomp.apk** and wait a few minutes while it converts your game assets/shaders locally and signs the APK with your phone's local key.
 4. Tap **3. Install GoSRecomp.apk** when finished (allow "Install unknown apps" for GoSRecomp Builder if prompted).
+
+## Back up and restore saves (1.1.5 candidate)
+
+Close the game first. Keep your `.gosbak` file somewhere private, outside the game folder.
+
+- **Windows** — Connect over USB, click **Refresh**, select your device and choose **Back up**. To restore, choose **Restore** and open **Review Windows backup** on the device.
+- **Android** — Tap **Back up or restore saves** in the builder. Choose **Back up saves** or **Restore from file**.
+
+Windows can back up older installations. Restoring and on-device backups require the updated game (`1.4.2-recompv17`). Check the slot IDs before confirming. **Restore replaces all slots and settings.** Use **Undo last restore** to recover the previous set. Only use your own backups.
+
+If Android rejects an update because the signing keys differ, keep the installed game and use the original builder and key. Uninstalling can erase your progress.
 
 ## Status
 
