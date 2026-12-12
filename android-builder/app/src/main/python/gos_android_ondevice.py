@@ -587,7 +587,7 @@ def _aligned_zipinfo(zout: zipfile.ZipFile, arcname: str, align: int = 4) -> zip
     return info
 
 
-def _patch_base_resource_identity(base_res_bytes: bytes) -> bytes:
+def _patch_base_resource_identity(base_res_bytes: bytes, version_code=None) -> bytes:
     """Advance the packaged game's install identity while preserving compiled resources."""
     source = zipfile.ZipFile(io.BytesIO(base_res_bytes), "r")
     output = io.BytesIO()
@@ -595,30 +595,51 @@ def _patch_base_resource_identity(base_res_bytes: bytes) -> bytes:
         for info in source.infolist():
             data = source.read(info.filename)
             if info.filename == "AndroidManifest.xml":
-                data = _patch_manifest_identity(data)
+                data = _patch_manifest_identity(data, version_code=version_code)
             patched_zip.writestr(info, data)
     return output.getvalue()
 
 
-def _patch_manifest_identity(manifest_bytes: bytes) -> bytes:
-    old_names = (
-        "1.4.2-recompv1".encode("utf-16le"),
-        "1.4.2-recompv15".encode("utf-16le"),
-    )
-    new_name = "1.4.2-recompv16".encode("utf-16le")
-    old_name = next((name for name in sorted(old_names, key=len, reverse=True) if manifest_bytes.count(name) == 1), None)
+_KNOWN_IDENTITY_NAMES = (
+    "1.4.2-recompv1".encode("utf-16le"),
+    "1.4.2-recompv15".encode("utf-16le"),
+)
+_KNOWN_IDENTITY_CODES = (0x65, 0x73)  # versionCode 101 and 115
+_DEFAULT_IDENTITY_CODE = 0x74         # 116 -> "1.4.2-recompv16"
+
+
+def _patch_manifest_identity(manifest_bytes: bytes, version_code=None) -> bytes:
+    """Rewrite the packaged game's version identity inside a binary AndroidManifest.
+
+    ``versionCode`` is what governs replace-installs: when every generated build
+    stamps the same code (116), OEM installers refuse to overwrite an existing app
+    and users must uninstall first (#17). When *version_code* is given, that value
+    becomes the target so consecutive generations advance instead of colliding.
+    The versionName string only advances in place when its UTF-16LE byte length
+    matches: AXML stores strings as a contiguous pool with absolute offsets, and a
+    different-length rewrite would shift every following entry. The code always
+    advances; the name is cosmetic.
+    """
+    target_code = int(version_code) if version_code else _DEFAULT_IDENTITY_CODE
+    old_name = next((name for name in sorted(_KNOWN_IDENTITY_NAMES, key=len, reverse=True)
+                     if manifest_bytes.count(name) == 1), None)
     if old_name is None:
         raise RuntimeError("Bundled base resource APK has an unexpected version name.")
-    patched = manifest_bytes.replace(old_name, new_name)
-    old_codes = (
-        b"\x08\x00\x00\x10\x65\x00\x00\x00",
-        b"\x08\x00\x00\x10\x73\x00\x00\x00",
-    )
-    new_code = b"\x08\x00\x00\x10\x74\x00\x00\x00"
-    old_code = next((code for code in old_codes if patched.count(code) == 1), None)
+    new_name = f"1.4.2-recompv{target_code - 100}".encode("utf-16le")
+    if version_code:
+        # Explicit advance: only rewrite the pooled string when its UTF-16LE length
+        # is unchanged; a longer name would shift every following AXML entry.
+        patched = manifest_bytes.replace(old_name, new_name) if len(new_name) == len(old_name) else manifest_bytes
+    else:
+        # Legacy default (v1/v15 -> v16): unconditional replace, matching the shipped
+        # base-resource behavior byte for byte.
+        patched = manifest_bytes.replace(old_name, "1.4.2-recompv16".encode("utf-16le"))
+    old_code = next((b"\x08\x00\x00\x10" + struct.pack("<I", code)
+                     for code in _KNOWN_IDENTITY_CODES
+                     if patched.count(b"\x08\x00\x00\x10" + struct.pack("<I", code)) == 1), None)
     if old_code is None:
         raise RuntimeError("Bundled base resource APK has an unexpected version code.")
-    return patched.replace(old_code, new_code)
+    return patched.replace(old_code, b"\x08\x00\x00\x10" + struct.pack("<I", target_code))
 
 
 def build_from_ipa(
@@ -627,6 +648,7 @@ def build_from_ipa(
     work_dir: str,
     out_unsigned_apk: str,
     progress_cb=None,
+    version_code=None,
 ) -> str:
     def report(frac: float, msg: str) -> None:
         if progress_cb is not None:
@@ -651,7 +673,8 @@ def build_from_ipa(
 
     with zipfile.ZipFile(runtime_zip_path, "r") as zrt:
         vda_template = zrt.read("vda_16003.assets")
-        base_res_bytes = _patch_base_resource_identity(zrt.read("base_res.apk"))
+        base_res_bytes = _patch_base_resource_identity(
+            zrt.read("base_res.apk"), version_code=version_code)
 
         data_src = app_dir / "Data"
         raw_ab_src = data_src / "Raw" / "ab"
