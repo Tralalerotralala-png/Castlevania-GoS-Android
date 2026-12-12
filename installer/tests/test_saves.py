@@ -23,8 +23,15 @@ class SaveTest(unittest.TestCase):
         if args[0] == "pull":
             Path(args[2]).write_bytes(self.files[Path(args[1]).name])
         elif args[0] == "push":
-            self.assertEqual(args[2], saves.ROOT + "gos-incoming.gosbak")
-            self.incoming = Path(args[1]).read_bytes()
+            self.assertEqual(args[2], saves.ROOT + "gos-incoming.gosbak.part")
+            self.pending = Path(args[1]).read_bytes()
+        elif args[:2] == ("shell", "mv"):
+            self.assertEqual(args[3:], (saves.ROOT + "gos-incoming.gosbak.part", saves.ROOT + "gos-incoming.gosbak"))
+            self.incoming = self.pending
+            del self.pending
+        elif args[:2] == ("shell", "rm"):
+            self.assertEqual(args[-1], saves.ROOT + "gos-incoming.gosbak.part")
+            del self.pending
         elif args[:2] == ("shell", "pm"):
             return "package:" + saves.GAME
         elif args[:2] == ("shell", "ps"):
@@ -35,7 +42,7 @@ class SaveTest(unittest.TestCase):
             return str(len(self.files[Path(args[-1]).name]))
         elif args[:2] == ("shell", "sha256sum"):
             name = Path(args[-1]).name
-            raw = self.files[name] if name in self.files else self.incoming
+            raw = self.files[name] if name in self.files else self.pending
             return "mismatch" if self.mismatch else hashlib.sha256(raw).hexdigest() + "  " + name
         elif args[:2] == ("shell", "cmd"):
             return args[-1] if self.manager else "No activity found"
@@ -58,12 +65,23 @@ class SaveTest(unittest.TestCase):
         self.assertEqual(self.calls[-1][:3], ("shell", "am", "start"))
 
     def test_bad_usb_hash_never_opens_review_or_finishes_export(self):
+        self.incoming = b"previous verified backup"
         self.mismatch = True
         self.assertRaises(SetupError, saves.transfer, self.adb, self.path, False)
         self.assertFalse(self.path.exists())
         self.path.write_bytes(saves.encode(self.files))
         self.assertRaises(SetupError, saves.transfer, self.adb, self.path, True)
         self.assertFalse(any(c[:2] == ("shell", "am") for c in self.calls))
+        self.assertEqual(self.incoming, b"previous verified backup")
+        self.assertFalse(hasattr(self, "pending"))
+
+    def test_backup_id_matches_android_and_distinguishes_same_slot(self):
+        original = saves.transfer(self.adb, self.path, False)["backup_id"]
+        self.assertEqual(original, "2DE404AEB343")
+        self.assertEqual(saves.transfer(self.adb, self.path, True)["backup_id"], original)
+        self.files[saves.NAMES[2]] = b"changed progress"
+        other = saves.transfer(self.adb, self.path.with_name("other.gosbak"), False)
+        self.assertNotEqual(other["backup_id"], original)
 
     def test_legacy_game_allows_backup_only(self):
         self.manager = False

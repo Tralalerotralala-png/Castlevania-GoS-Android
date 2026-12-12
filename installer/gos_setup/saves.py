@@ -69,16 +69,26 @@ def transfer(adb, path, restore):
         if "org.gosrecomp.bootstrap.SaveActivity" not in shell("cmd", "package", "resolve-activity", "--brief", "-n", component):
             raise SetupError("Update the game with the original signing key before restoring.")
         remote = ROOT + "gos-incoming.gosbak"
-        with tempfile.TemporaryDirectory() as folder:
-            checked = Path(folder) / "checked.gosbak"
-            checked.write_bytes(data)
-            adb("push", str(checked), remote)
-        if not shell("sha256sum", remote).startswith(hashlib.sha256(data).hexdigest() + " "):
-            raise SetupError("USB transfer verification failed. No saves were replaced.")
+        digest = hashlib.sha256(data).hexdigest()
+        pending = remote + ".part"
+        try:
+            with tempfile.TemporaryDirectory() as folder:
+                checked = Path(folder) / "checked.gosbak"
+                checked.write_bytes(data)
+                adb("push", str(checked), pending)
+            if not shell("sha256sum", pending).startswith(digest + " "):
+                raise SetupError("USB transfer verification failed. No saves were replaced.")
+            shell("mv", "-f", pending, remote)
+        except (SetupError, OSError):
+            try:
+                shell("rm", "-f", pending)
+            except (SetupError, OSError):
+                pass  # A disconnected device may retain a partial file. It cannot be reviewed.
+            raise
         result = shell("am", "start", "-W", "-n", component)
         if "Status: ok" not in result:
             raise SetupError("Open the game's save manager to review the transferred backup.")
-        return {"status": "staged"}
+        return {"status": "staged", "backup_id": digest[:12].upper()}
 
     path = reject_links(Path(path))
     if path.exists():
@@ -109,4 +119,5 @@ def transfer(adb, path, restore):
         out.write(data)
     if read_archive(path) != data:
         raise SetupError("Backup readback failed.")
-    return {"status": "backed_up", "files": len(files)}
+    return {"status": "backed_up", "files": len(files),
+            "backup_id": hashlib.sha256(data).hexdigest()[:12].upper()}

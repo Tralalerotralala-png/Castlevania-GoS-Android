@@ -108,7 +108,8 @@ class ViewState:
             self.error_type = "InvalidInstallResult"
         elif operation in {"backup", "restore"}:
             expected = "backed_up" if operation == "backup" else "staged"
-            if not isinstance(result, dict) or result.get("status") != expected:
+            if (not isinstance(result, dict) or result.get("status") != expected
+                    or not re.fullmatch(r"[A-F0-9]{12}", str(result.get("backup_id", "")))):
                 self.error_type = "InvalidSaveResult"
         return True
 

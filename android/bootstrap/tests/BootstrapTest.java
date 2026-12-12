@@ -107,6 +107,7 @@ public final class BootstrapTest {
                 Files.write(dir.resolve(SaveArchive.NAMES[2]), new byte[]{'P'});
                 SaveArchive profile = SaveArchive.snapshot(dir);
                 byte[] data = profile.encode();
+                check(profile.backupId().equals("2DE404AEB343"), "Windows backup ID must match");
                 check(hash(data).equals("2de404aeb34301505b011383a77c366976d9f6b353e868952048d927b66d7bca"), "format drift");
                 check(profile.same(SaveArchive.read(new ByteArrayInputStream(data), false)), "round trip");
                 fails(IOException.class, () -> SaveArchive.read(new ByteArrayInputStream(Arrays.copyOf(data, data.length+1)), false));

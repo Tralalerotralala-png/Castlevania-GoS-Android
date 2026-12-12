@@ -112,6 +112,17 @@ final class SaveArchive {
 
     boolean same(SaveArchive other) { return Arrays.deepEquals(files, other.files); }
 
+    // Short display label only. Import still verifies the full archive checksum.
+    String backupId() throws IOException {
+        byte[] hash = digest(encode());
+        StringBuilder label = new StringBuilder(12);
+        for (int i = 0; i < 6; i++) {
+            label.append("0123456789ABCDEF".charAt((hash[i] & 255) >>> 4));
+            label.append("0123456789ABCDEF".charAt(hash[i] & 15));
+        }
+        return label.toString();
+    }
+
     private static void replace(Path target, byte[] data) throws IOException {
         Path temp = Files.createTempFile(target.getParent(), ".gos-save-", ".part");
         try {

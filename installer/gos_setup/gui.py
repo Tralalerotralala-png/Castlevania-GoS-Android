@@ -789,9 +789,9 @@ class SetupWindow:
                     elif operation == "devices":
                         self._update_devices()
                     elif operation == "backup":
-                        self._set_status("Backup verified. Keep the file somewhere safe.", kind="ok")
+                        self._set_status(f"Backup verified. ID {result['backup_id']}. Keep the file somewhere safe.", kind="ok")
                     elif operation == "restore":
-                        self._set_status("On your device, tap Review Windows backup and check the slots before confirming.", kind="ok")
+                        self._set_status(f"On your device, tap Review Windows backup. Confirm only if the backup ID is {result['backup_id']}.", kind="ok")
                     self._sync()
                     if self._closing:
                         self._cancel_timers()

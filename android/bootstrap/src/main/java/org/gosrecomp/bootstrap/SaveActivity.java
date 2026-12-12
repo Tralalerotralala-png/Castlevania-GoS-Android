@@ -111,25 +111,29 @@ public final class SaveActivity extends Activity {
             try (InputStream in = getContentResolver().openInputStream(uri)) {
                 if (!snapshot.same(SaveArchive.read(in, false))) throw new IOException();
             }
-            show("Backup verified. Slot IDs: " + snapshot.slots());
+            show("Backup verified. ID " + snapshot.backupId() + "  •  Slot IDs: " + snapshot.slots());
         });
     }
 
     private void preview(SaveArchive incoming) throws IOException {
         SaveArchive before = SaveArchive.snapshot(root);
+        String currentId = before.backupId();
+        String backupId = incoming.backupId();
         runOnUiThread(() -> {
             if (isFinishing() || isDestroyed()) return;
             status.setText("Backup verified. No changes yet.");
             AlertDialog dialog = new AlertDialog.Builder(this)
                     .setTitle("Replace all saves?")
-                    .setMessage("Current slot IDs: " + before.slots() + "\nBackup slot IDs: " + incoming.slots()
-                            + "\nAll current slots and settings will be replaced. Only restore your own trusted backup. You can undo the last restore.")
+                    .setMessage("Current slot IDs: " + before.slots() + "  •  ID " + currentId
+                            + "\nBackup slot IDs: " + incoming.slots() + "  •  ID " + backupId
+                            + (before.same(incoming) ? "\nThis backup matches your current saves." : "")
+                            + "\nAll slots and saved game settings will be replaced. Only restore your own trusted backup. You can undo the last restore.")
                     .setNegativeButton("Cancel", null)
                     .setPositiveButton("Replace saves", (d, which) -> {
                         writing = true;
                         work(() -> {
                             SaveArchive.restore(root, internal, before, incoming);
-                            show("Restore verified. Slot IDs: " + incoming.slots());
+                            show("Restore verified. ID " + backupId + "  •  Slot IDs: " + incoming.slots());
                         });
                     }).show();
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setFilterTouchesWhenObscured(true);
