@@ -468,6 +468,46 @@ public final class BootstrapTest {
                     check(result.copied == 1 && result.reused == 1 && calls.get() == 1, "single missing asset recovered");
                 }
             });
+            test("bulk ZIP copy serializes duplicate staging names and reports exact progress", () -> {
+                Path dir = directory("bulk");
+                LinkedHashMap<String, byte[]> data = payload();
+                for (int i = 0; i < 96; i++) data.put("ab/sub/" + i, new byte[] {(byte) (i % 17)});
+                Path zip = apk(dir, data, data);
+                AtomicInteger done = new AtomicInteger();
+                AssetBootstrap.Result result = BootstrapGate.prepare(dir.resolve("private"), dir.resolve("external"),
+                        zip.toFile(), AssetBootstrap.NEVER_CANCELLED, (phase, n, size) -> {
+                            if (phase.equals("preparing")) check(done.incrementAndGet() == n && size == data.size(), "progress");
+                        });
+                check(result.copied == data.size() && result.bytesCopied == index(data).totalBytes
+                        && done.get() == data.size(), "totals");
+                for (int i = 0; i < 96; i++) check(Arrays.equals(data.get("ab/sub/" + i),
+                        Files.readAllBytes(dir.resolve("external/ab/sub/" + i))), "verified contents");
+            });
+            test("bulk ZIP cancellation and errors drain workers before retry", () -> {
+                for (boolean cancel : new boolean[]{true, false}) {
+                    Path dir = directory("bulk-failure-" + cancel);
+                    Path internal = dir.resolve("private"), external = dir.resolve("external");
+                    LinkedHashMap<String, byte[]> data = payload();
+                    for (int i = 0; i < 90; i++) data.put("ab/" + i, new byte[] {(byte) i});
+                    Map<String, byte[]> supplied = new LinkedHashMap<>(data);
+                    if (!cancel) supplied.put("ab/7", new byte[] {0});
+                    Path zip = apk(dir, data, supplied);
+                    AtomicBoolean stop = new AtomicBoolean();
+                    fails(cancel ? InterruptedIOException.class : IOException.class, () ->
+                            BootstrapGate.prepare(internal, external, zip.toFile(), stop::get, (phase, n, size) -> {
+                                if (cancel && phase.equals("preparing") && n == 4) stop.set(true);
+                            }));
+                    check(!Files.exists(PayloadStamp.path(internal)), "no partial success stamp");
+                    try (java.util.stream.Stream<Path> paths = Files.walk(dir)) {
+                        check(paths.noneMatch(p -> p.toString().endsWith(".part")), "no abandoned writes");
+                    }
+                    Files.delete(zip);
+                    Path retry = apk(dir, data, data);
+                    AssetBootstrap.Result completed = BootstrapGate.prepare(internal, external,
+                            retry.toFile(), AssetBootstrap.NEVER_CANCELLED, AssetBootstrap.NO_PROGRESS);
+                    check(completed.copied + completed.reused == data.size(), "retry recovered all entries");
+                }
+            });
             test("real ZIP gate imports and releases resources", () -> {
                 Path base = directory("zip"); Path file = apk(base, payload(), payload());
                 check(BootstrapGate.prepare(base.resolve("private"), base.resolve("external"), file.toFile(), AssetBootstrap.NEVER_CANCELLED, AssetBootstrap.NO_PROGRESS).copied == 2, "ZIP import");
