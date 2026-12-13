@@ -54,7 +54,9 @@ CORE_SHADER_RELS = {
     "sharedassets1.assets",
     "Resources/unity_builtin_extra",
 }
-STARTUP_MOVIE_PREFIX = "Movie/AppleLogo/"
+if not getattr(sys, "frozen", False):
+    sys.path.append(str(Path(__file__).resolve().parents[2] / "android-builder/app/src/main/python"))
+from startup_movie import write_movies
 
 
 def _patch_input_manager_for_android(tree: dict) -> bool:
@@ -256,16 +258,12 @@ def _patch_ggm(src: Path, dst: Path) -> None:
 
 def _patch_boot_config(src: Path, dst: Path) -> None:
     lines = [ln.strip() for ln in src.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
-    existing_keys = {ln.split("=", 1)[0].strip() for ln in lines if "=" in ln}
-    for key, val in (
-        ("gc-max-time-slice", "3"),
-        ("hdr-display-enabled", "0"),
-        ("androidStartInFullscreen", "1"),
-        ("androidRenderOutsideSafeArea", "1"),
-    ):
-        if key not in existing_keys:
-            lines.append(f"{key}={val}")
-            existing_keys.add(key)
+    required = {"gc-max-time-slice": "3", "hdr-display-enabled": "0",
+                "androidRenderOutsideSafeArea": "1"}
+    lines = [line for line in lines if line.partition("=")[0].strip() not in required]
+    if not any(line.partition("=")[0].strip() == "androidStartInFullscreen" for line in lines):
+        lines.append("androidStartInFullscreen=1")
+    lines.extend(f"{key}={value}" for key, value in required.items())
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -535,7 +533,7 @@ def _build_base_resources(
             f"{{{ns}}}exported": "true",
             f"{{{ns}}}screenOrientation": "sensorLandscape",
             f"{{{ns}}}theme": "@android:style/Theme.Material.NoActionBar.Fullscreen",
-            f"{{{ns}}}configChanges": "orientation|screenSize|keyboardHidden",
+            f"{{{ns}}}configChanges": "mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|layoutDirection|density|fontScale",
             f"{{{ns}}}launchMode": "singleTop",
         },
     )
@@ -548,13 +546,18 @@ def _build_base_resources(
         f"{{{ns}}}exported": "true",
         f"{{{ns}}}launchMode": "singleTop",
         f"{{{ns}}}theme": "@android:style/Theme.Material.NoActionBar",
-        f"{{{ns}}}configChanges": "orientation|screenSize|keyboardHidden",
+        f"{{{ns}}}configChanges": "mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|layoutDirection|density|fontScale",
     })
+    # Keep the launcher's explicit component stable for old and new player runtimes.
+    unity_name = "com.unity3d.player.UnityPlayerActivity"
+    adapter = "org.gosrecomp.bootstrap.GamePlayerActivity"
+    has_adapter = ("classes.dex" in zrt.namelist() and
+                   b"Lorg/gosrecomp/bootstrap/GamePlayerActivity;" in zrt.read("classes.dex"))
     unity_act = ET.SubElement(
         app,
         "activity",
         {
-            f"{{{ns}}}name": "com.unity3d.player.UnityPlayerActivity",
+            f"{{{ns}}}name": adapter if has_adapter else unity_name,
             f"{{{ns}}}exported": "false",
             f"{{{ns}}}launchMode": "singleTask",
             f"{{{ns}}}screenOrientation": "sensorLandscape",
@@ -579,9 +582,18 @@ def _build_base_resources(
         ("unity.build-id", str(uuid.uuid5(uuid.NAMESPACE_DNS, f"{package_id}-{profile_id}"))),
     ):
         ET.SubElement(app, "meta-data", {f"{{{ns}}}name": k, f"{{{ns}}}value": v})
+    ET.SubElement(app, "meta-data", {f"{{{ns}}}name": "android.game_mode_config",
+                                     f"{{{ns}}}resource": "@xml/game_mode_config"})
+    if has_adapter:
+        ET.SubElement(app, "activity-alias", {
+            f"{{{ns}}}name": unity_name, f"{{{ns}}}targetActivity": adapter,
+            f"{{{ns}}}exported": "false",
+        })
     ET.ElementTree(root).write(manifest, encoding="utf-8", xml_declaration=True)
 
     res_stage = _prepare_android_res(zrt, tmp / "res", app_dir)
+    (res_stage / "xml").mkdir(exist_ok=True)
+    (res_stage / "xml/game_mode_config.xml").write_text('<game-mode-config/>', encoding="utf-8")
     res_zip = tmp / "res.zip"
     base_apk = tmp / "base_res.apk"
     _run([aapt2, "compile", "--dir", res_stage, "-o", res_zip])
@@ -635,6 +647,7 @@ def build_apk(req: dict, provider_dir: Path, progress_path: Path | None) -> Path
     if not runtime_zip.is_file():
         raise RuntimeError("Bundled Android runtime archive is missing.")
 
+    skip_startup_splash = req.get("skip_startup_splash", False)
     script_fp = _pipeline_fingerprint()
     cache_dir = _cache_root(SUPPORTED_PROFILE)
     ab_cas = cache_dir / "ab_cas"
@@ -759,27 +772,7 @@ def build_apk(req: dict, provider_dir: Path, progress_path: Path | None) -> Path
                 zout.write(p, f"assets/ab/{p.name}", compress_type=zipfile.ZIP_STORED)
 
             movie_dir = app_dir / "Data" / "Raw" / "Movie"
-            if movie_dir.is_dir():
-                for mp in sorted(movie_dir.rglob("*")):
-                    if not mp.is_file():
-                        continue
-                    rel_movie = "Movie/" + mp.relative_to(movie_dir).as_posix()
-                    # Only the AppleLogo clips play before the external payload cache is mounted.
-                    # Keep that small startup family direct;
-                    # campaign movies stay in the verified payload once mounted,
-                    # avoiding hundreds of megabytes of duplicate MP4 data.
-                    if rel_movie.startswith(STARTUP_MOVIE_PREFIX):
-                        zout.write(mp, "assets/" + rel_movie, compress_type=zipfile.ZIP_STORED)
-                    info = zipfile.ZipInfo("assets/gos-payload/" + rel_movie)
-                    info.compress_type = zipfile.ZIP_STORED
-                    h = hashlib.sha256()
-                    sz = 0
-                    with mp.open("rb") as src_f, zout.open(info, "w") as dst_f:
-                        for chunk in iter(lambda: src_f.read(1024 * 1024), b""):
-                            h.update(chunk)
-                            sz += len(chunk)
-                            dst_f.write(chunk)
-                    rows.append(f"{h.hexdigest()}\t{sz}\t{rel_movie}")
+            write_movies(zout, movie_dir, rows, skip_startup_splash)
 
             payload_sources: list[tuple[str, Path, int]] = [("UnityFramework", fw, zipfile.ZIP_DEFLATED)]
             for ab_p in sorted(ab_out.rglob("*")):
@@ -813,8 +806,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--request", type=Path, required=True)
     parser.add_argument("--result", type=Path, required=True)
+    parser.add_argument("--skip-startup-splash", action="store_true")
     args = parser.parse_args()
     req = json.loads(args.request.read_text(encoding="utf-8"))
+    if args.skip_startup_splash:
+        req["skip_startup_splash"] = True
     provider_dir = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
     progress_path = args.result.resolve().parent / "progress.json"
     apk_path = build_apk(req, provider_dir, progress_path)
@@ -829,6 +825,8 @@ def main() -> int:
         "apk": apk_path.name,
         "sha256": _sha256_file(apk_path),
     }
+    if req.get("skip_startup_splash"):
+        result["skip_startup_splash"] = True
     _atomic_json(args.result, result)
     return 0
 

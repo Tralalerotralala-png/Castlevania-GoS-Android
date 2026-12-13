@@ -47,7 +47,8 @@ public final class AndroidControllerBridge {
         final int action = event.getAction();
         if (action != KeyEvent.ACTION_DOWN && action != KeyEvent.ACTION_UP) return false;
         if (action == KeyEvent.ACTION_DOWN && event.getRepeatCount() != 0) return false;
-        return available() && nativeKey(event.getKeyCode(), action == KeyEvent.ACTION_DOWN);
+        int key = GamepadKeys.translate(event.getKeyCode(), event.isFromSource(InputDevice.SOURCE_GAMEPAD));
+        return available() && nativeKey(key, action == KeyEvent.ACTION_DOWN);
     }
 
     /** Forward current standard axes and d-pad state; returns true when consumed. */
@@ -80,7 +81,7 @@ public final class AndroidControllerBridge {
     }
 
     private static boolean isController(int source) {
-        return (source & InputDevice.SOURCE_GAMEPAD) != 0
-                || (source & InputDevice.SOURCE_JOYSTICK) != 0;
+        return (source & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
+                || (source & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
     }
 }

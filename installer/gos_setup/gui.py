@@ -217,6 +217,15 @@ class SetupWindow:
         self.output_button = BeveledButton(form, "Change…", self.choose_output, width=10)
         self.output_button.grid(row=1, column=2, sticky="ew")
 
+        self.skip_splash = tk.BooleanVar(value=False)
+        self.splash_box = tk.Checkbutton(
+            self._outer, text="Skip Apple Arcade startup splash", variable=self.skip_splash,
+            fg=GOLD, bg=BG, selectcolor=PANEL, activeforeground=GOLD_BRIGHT,
+            activebackground=BG, font=("Segoe UI", 10, "bold"))
+        self.splash_box.pack(anchor="w", pady=(6, 0))
+        tk.Label(self._outer, text="Replaces the intro logos with a brief blank clip. Keeps all story movies.",
+                 fg=MUTED, bg=BG, font=("Segoe UI", 9)).pack(anchor="w")
+
         # 5. Provider Hint + Action Buttons
         self.provider_text = tk.StringVar()
         tk.Label(
@@ -694,7 +703,9 @@ class SetupWindow:
     def build(self) -> None:
         image, output, provider = self.state.image, self.state.output, self.state.provider
         if image is not None and output is not None:
-            self._start("build", lambda: self.controller.build(image, output, provider_path=provider))
+            skip = self.skip_splash.get()
+            self._start("build", lambda: self.controller.build(
+                image, output, provider_path=provider, skip_startup_splash=skip))
 
     def refresh_devices(self) -> None:
         self._start("devices", self.controller.devices)
@@ -830,7 +841,7 @@ class SetupWindow:
         enabled(self.inspect_button, self.state.can_inspect)
         enabled(self.build_button, self.state.can_build)
         enabled(self.cancel_button, not idle and not self._cancel_requested)
-        for widget in (self.browse_button, self.output_button, self.advanced_button):
+        for widget in (self.splash_box, self.browse_button, self.output_button, self.advanced_button):
             enabled(widget, idle)
         enabled(self.refresh_button, idle and self.state.install_available)
         self.device_combo.configure(state="readonly" if idle else "disabled")

@@ -63,7 +63,7 @@ CORE_SHADER_RELS = {
     "sharedassets1.assets",
     "Resources/unity_builtin_extra",
 }
-STARTUP_MOVIE_PREFIX = "Movie/AppleLogo/"
+from startup_movie import write_movies
 
 
 def _patch_input_manager_for_android(tree: dict) -> bool:
@@ -358,16 +358,12 @@ def _patch_ggm(src: Path, dst: Path) -> None:
 
 def _patch_boot_config(src: Path, dst: Path) -> None:
     lines = [ln.strip() for ln in src.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
-    existing_keys = {ln.split("=", 1)[0].strip() for ln in lines if "=" in ln}
-    for key, val in (
-        ("gc-max-time-slice", "3"),
-        ("hdr-display-enabled", "0"),
-        ("androidStartInFullscreen", "1"),
-        ("androidRenderOutsideSafeArea", "1"),
-    ):
-        if key not in existing_keys:
-            lines.append(f"{key}={val}")
-            existing_keys.add(key)
+    required = {"gc-max-time-slice": "3", "hdr-display-enabled": "0",
+                "androidRenderOutsideSafeArea": "1"}
+    lines = [line for line in lines if line.partition("=")[0].strip() not in required]
+    if not any(line.partition("=")[0].strip() == "androidStartInFullscreen" for line in lines):
+        lines.append("androidStartInFullscreen=1")
+    lines.extend(f"{key}={value}" for key, value in required.items())
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -608,6 +604,7 @@ def build_from_ipa(
     work_dir: str,
     out_unsigned_apk: str,
     progress_cb=None,
+    skip_startup_splash: bool = False,
 ) -> str:
     def report(frac: float, msg: str) -> None:
         if progress_cb is not None:
@@ -746,26 +743,7 @@ def build_from_ipa(
                 zout.writestr(_aligned_zipinfo(zout, arc, align=4), p.read_bytes())
 
             movie_dir = app_dir / "Data" / "Raw" / "Movie"
-            if movie_dir.is_dir():
-                for mp in sorted(movie_dir.rglob("*")):
-                    if not mp.is_file():
-                        continue
-                    rel_movie = "Movie/" + mp.relative_to(movie_dir).as_posix()
-                    # Only the AppleLogo clips play before the external payload cache is mounted.
-                    # Keep that small startup family direct;
-                    # campaign movies stay in the verified payload once mounted,
-                    # avoiding hundreds of megabytes of duplicate MP4 data.
-                    if rel_movie.startswith(STARTUP_MOVIE_PREFIX):
-                        zout.writestr(_aligned_zipinfo(zout, "assets/" + rel_movie, align=4), mp.read_bytes())
-                    info = _aligned_zipinfo(zout, "assets/gos-payload/" + rel_movie, align=4)
-                    h = hashlib.sha256()
-                    sz = 0
-                    with mp.open("rb") as src_f, zout.open(info, "w") as dst_f:
-                        for chunk in iter(lambda: src_f.read(1024 * 1024), b""):
-                            h.update(chunk)
-                            sz += len(chunk)
-                            dst_f.write(chunk)
-                    rows.append(f"{h.hexdigest()}\t{sz}\t{rel_movie}")
+            write_movies(zout, movie_dir, rows, skip_startup_splash)
 
             payload_sources: list[tuple[str, Path, int]] = [("UnityFramework", fw, zipfile.ZIP_DEFLATED)]
             for ab_p in sorted(ab_out.rglob("*")):

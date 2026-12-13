@@ -66,6 +66,7 @@ def build_manifest(tmp):
     app.set(NS+"label", "Castlevania: Grimoire of Souls")
     app.set(NS+"appCategory", "game")
     app.set(NS+"isGame", "true")
+    app.set(NS+"largeHeap", "true")
     for node in lib:
         if node.tag != "application":
             launcher.append(node)
@@ -73,9 +74,10 @@ def build_manifest(tmp):
         app.append(node)
     unity = app.find("activity")
     unity.set(NS+"exported", "false")
+    unity.set(NS+"configChanges", "mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|layoutDirection|density|fontScale")
     entry = ET.SubElement(app, "activity", {NS+"name":"org.gosrecomp.local.PrepareActivity", NS+"exported":"true",
         NS+"screenOrientation":"sensorLandscape", NS+"theme":"@android:style/Theme.Material.NoActionBar.Fullscreen",
-        NS+"configChanges":"orientation|screenSize|keyboardHidden", NS+"launchMode":"singleTop"})
+        NS+"configChanges":"mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|layoutDirection|density|fontScale", NS+"launchMode":"singleTop"})
     filt = unity.find("intent-filter")
     unity.remove(filt)
     entry.append(filt)

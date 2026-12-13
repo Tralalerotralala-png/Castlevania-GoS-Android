@@ -99,3 +99,10 @@ def load_provider(path: Path) -> BuildProvider:
     provider = BuildProvider(path, data, sha256_file(path))
     provider.verify()
     return provider
+
+
+def splash_options(skip_startup_splash: bool) -> dict:
+    """Keep legacy requests unchanged unless the user opts in."""
+    if type(skip_startup_splash) is not bool:
+        raise SetupError("The startup splash option must be boolean.")
+    return {"skip_startup_splash": True} if skip_startup_splash else {}

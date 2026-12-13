@@ -129,3 +129,7 @@ installed APK hash. It never uses uninstall, data clear or downgrade flags.
 Public preview packaging explicitly excludes provider directories, even if a
 developer has one locally. Publishing a complete provider requires a deliberate
 packaging change and verified source/dependency distribution review.
+
+## Optional startup splash
+
+Schema 1 accepts an optional boolean `skip_startup_splash`. Omission or false preserves all movies. True substitutes a short black frame for the nine Apple Arcade logos only. Providers must echo true in the result when applied. GoSSetup stops before signing if the provider fails to confirm the request. Direct provider calls can also use `--skip-startup-splash`.
