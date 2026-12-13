@@ -25,6 +25,34 @@ def _load_module(name: str, path: Path):
 
 
 class BuilderPipelineTests(unittest.TestCase):
+    def test_player_component_keeps_original_launch_name(self):
+        from unittest.mock import patch
+        from xml.etree import ElementTree as ET
+        ns = "{http://schemas.android.com/apk/res/android}"
+        old = "com.unity3d.player.UnityPlayerActivity"
+        new = "org.gosrecomp.bootstrap.GamePlayerActivity"
+        builder = _load_module("player_manifest", WIN_BUILDER)
+        for adapter in (False, True):
+            with self.subTest(adapter=adapter), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                for tool in ("build-tools/aapt2.exe", "android-30/android.jar"):
+                    path = root / "tools" / tool
+                    path.parent.mkdir(parents=True)
+                    path.touch()
+                with zipfile.ZipFile(io.BytesIO(), "w") as runtime, patch.object(builder, "_run"):
+                    runtime.writestr("classes.dex", b"Lorg/gosrecomp/bootstrap/GamePlayerActivity;" if adapter else b"legacy")
+                    builder._build_base_resources(root, runtime, root, builder.PUBLIC_PACKAGE,
+                                                  builder.SUPPORTED_PROFILE, root, "117", "test")
+                app = ET.parse(root / "AndroidManifest.xml").find("application")
+                names = [a.get(ns + "name") for a in app.findall("activity")]
+                self.assertIn(new if adapter else old, names)
+                aliases = app.findall("activity-alias")
+                self.assertEqual(len(aliases), int(adapter))
+                if adapter:
+                    self.assertEqual(aliases[0].get(ns + "name"), old)
+                    self.assertEqual(aliases[0].get(ns + "targetActivity"), new)
+                    self.assertEqual(aliases[0].get(ns + "exported"), "false")
+
     def test_android_template_rejects_overridden_or_missing_icons(self):
         from unittest.mock import patch
         with patch.dict(sys.modules, {"gos_builder": _load_module("gos_for_icons", WIN_BUILDER)}):
@@ -68,12 +96,79 @@ class BuilderPipelineTests(unittest.TestCase):
             ondev.FRAMEWORK_SHA256_ALIASES,
         )
 
-    def test_all_startup_movies_are_available_in_direct_asset_namespace(self):
-        for path in (WIN_BUILDER, ANDROID_PY / "gos_android_ondevice.py"):
-            source = path.read_text(encoding="utf-8")
-            self.assertIn('"assets/" + rel_movie', source)
-            self.assertIn('rel_movie.startswith(STARTUP_MOVIE_PREFIX)', source)
-            self.assertIn("external payload cache is mounted", source)
+    def test_movie_toggle_and_boot_policy(self):
+        import hashlib
+        from unittest.mock import patch
+        with patch.object(sys, "path", [str(ANDROID_PY), *sys.path]):
+            windows = _load_module("windows_movies", WIN_BUILDER)
+            android = _load_module("android_movies", ANDROID_PY / "gos_android_ondevice.py")
+            from startup_movie import BLACK_FRAME
+        for builder in (windows, android):
+            with self.subTest(builder=builder.__name__), tempfile.TemporaryDirectory() as d:
+                root = Path(d)
+                src, dst = root / "source", root / "boot.config"
+                src.write_text("hdr-display-enabled=1\nandroidRenderOutsideSafeArea=0\ngc-max-time-slice=9\nother=1")
+                builder._patch_boot_config(src, dst)
+                self.assertCountEqual(dst.read_text().splitlines(), [
+                    "androidRenderOutsideSafeArea=1", "hdr-display-enabled=0",
+                    "gc-max-time-slice=3", "androidStartInFullscreen=1", "other=1"])
+                movies = root / "Movie"
+                logos = [f"AppleLogo/lang/mv_splash_{i}.mp4" for i in range(9)]
+                originals = logos + ["Opening.mp4", "Lucy.mp4", "Monologue_en.mp4",
+                                     "Monologue_jp.mp4", "AppleLogo/other.mp4"]
+                for name in originals:
+                    p = movies / name
+                    p.parent.mkdir(parents=True, exist_ok=True)
+                    p.write_bytes(name.encode())
+                indexes = []
+                for args in ((), (True,), (False,)):
+                    buf, rows = io.BytesIO(), []
+                    with zipfile.ZipFile(buf, "w") as out:
+                        builder.write_movies(out, movies, rows, *args)
+                    indexes.append(rows)
+                    self.assertEqual(len(rows), len(originals))
+                    with zipfile.ZipFile(buf) as apk:
+                        for name in originals:
+                            expected = BLACK_FRAME if args == (True,) and name in logos else name.encode()
+                            self.assertIn(f"{hashlib.sha256(expected).hexdigest()}\t{len(expected)}\tMovie/{name}", rows)
+                            for prefix in ["assets/gos-payload/"] + (["assets/"] if name.startswith("AppleLogo/") else []):
+                                info = apk.getinfo(prefix + "Movie/" + name)
+                                self.assertEqual(apk.read(info), expected)
+                                self.assertEqual(info.compress_type, zipfile.ZIP_STORED)
+                                off = info.header_offset
+                                nl, xl = struct.unpack_from("<HH", buf.getvalue(), off + 26)
+                                self.assertEqual((off + 30 + nl + xl) % 4, 0)
+                self.assertEqual(indexes[0], indexes[2])
+                self.assertEqual(len(set(indexes[0]) - set(indexes[1])), 9)
+                (movies / logos[0]).unlink()
+                with self.assertRaises(ValueError):
+                    builder.write_movies(None, movies, [], True)
+
+    def test_synthetic_clip_structure(self):
+        clip = _load_module("clip_helper", ANDROID_PY / "startup_movie.py").BLACK_FRAME
+
+        def boxes(data):
+            result = {}
+            while data:
+                size, kind = struct.unpack_from(">I4s", data)
+                self.assertTrue(8 <= size <= len(data))
+                result[kind] = data[8:size]
+                data = data[size:]
+            return result
+
+        self.assertTrue(1024 <= len(clip) <= 4096)
+        top = boxes(clip)
+        self.assertTrue(top[b"mdat"])
+        self.assertEqual(top[b"ftyp"][:4], b"isom")
+        track = boxes(boxes(top[b"moov"])[b"trak"])
+        media = boxes(track[b"mdia"])
+        scale, ticks = struct.unpack_from(">II", media[b"mdhd"], 12)
+        self.assertAlmostEqual(ticks / scale, 1 / 30)
+        table = boxes(boxes(media[b"minf"])[b"stbl"])
+        self.assertEqual(struct.unpack_from(">I", table[b"stsz"], 8)[0], 1)
+        video = boxes(table[b"stsd"][8:])[b"avc1"]
+        self.assertEqual(struct.unpack_from(">HH", video, 24), (64, 64))
+        self.assertEqual(boxes(video[78:])[b"avcC"][1], 66)
 
     def test_android_builder_aliases_button_a_to_unity_submit(self):
         for path in (WIN_BUILDER, ANDROID_PY / "gos_android_ondevice.py"):

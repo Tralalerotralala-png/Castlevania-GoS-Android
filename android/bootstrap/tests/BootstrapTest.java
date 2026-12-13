@@ -98,6 +98,9 @@ public final class BootstrapTest {
     }
 
     public static void main(String[] args) throws Exception {
+        check(GamepadKeys.translate(4, true) == 109, "gamepad View");
+        check(GamepadKeys.translate(4, false) == 4, "system Back");
+        check(GamepadKeys.translate(96, true) == 96, "gamepad A");
         root = Files.createTempDirectory("gos-bootstrap-test-");
         try {
             test("save format matches Windows and rejects damaged or incomplete backups", () -> {

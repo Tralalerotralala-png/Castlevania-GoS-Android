@@ -121,12 +121,18 @@ class FixtureRunner:
         self.calls.append(args)
         if Path(args[0]).name == "builder.exe":
             request = strict_json(Path(args[1]))
+            self.last_request = request
+            if request.get("skip_startup_splash") is True:
+                result_splash = {"skip_startup_splash": True}
+            else:
+                result_splash = {}
             output = Path(request["output_directory"]) / "game.apk"
             synthetic_apk(output)
             result = {"schema": 1, "request_id": request["request_id"], "kind": "game-self-contained-unsigned",
                       "package_id": request["package_id"], "donor_archive_sha256": request["donor_archive_sha256"],
                       "framework_sha256": request["framework_sha256"], "metadata_sha256": request["metadata_sha256"],
                       "apk": output.name, "sha256": sha256_file(output)}
+            result.update(result_splash)
             Path(args[2]).write_text(json.dumps(self.result_mutator(result)))
         elif "-genkeypair" in args:
             Path(args[args.index("-keystore") + 1]).write_bytes(b"synthetic key")
@@ -186,9 +192,21 @@ class SetupTests(unittest.TestCase):
         self.runner = FixtureRunner()
         self.controller._runner = self.runner
 
-    def build(self):
+    def build(self, **options):
         with patch("gos_setup.controller.shutil.disk_usage", return_value=shutil._ntuple_diskusage(10**12, 0, 10**12)):
-            return self.controller.build(self.image, self.root / "outputs", self.provider_file)
+            return self.controller.build(self.image, self.root / "outputs", self.provider_file, **options)
+
+    def test_splash_opt_in_is_explicit_and_never_sticky(self):
+        self.build(skip_startup_splash=True)
+        self.assertIs(self.runner.last_request["skip_startup_splash"], True)
+        self.build()
+        self.assertNotIn("skip_startup_splash", self.runner.last_request)
+
+    def test_old_provider_cannot_silently_ignore_splash_request(self):
+        self.runner.result_mutator = lambda result: {k: v for k, v in result.items() if k != "skip_startup_splash"}
+        with self.assertRaisesRegex(SetupError, "did not confirm"):
+            self.build(skip_startup_splash=True)
+        self.assertFalse(any("sign" in call for call in self.runner.calls))
 
     def test_missing_provider_blocks_before_reading_game_or_creating_keys(self):
         self.assertFalse(self.controller.capabilities()["build_available"])

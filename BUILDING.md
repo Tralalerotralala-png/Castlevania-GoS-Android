@@ -219,3 +219,8 @@ Before changing a builder or publishing an APK, read the current `Agent Progress
 - Clear only the Android builder's own cache when testing a fresh runtime. A stale `files/runtime/android-runtime.zip` can hide a broken packaged base resource.
 - Upload the exact rebuilt Windows ZIP and Android builder APK to the matching draft only after verification. Publish only after both builders have emitted valid v17 APKs and the upgrade, save and gameplay tests have passed.
 
+## Startup splash checks
+
+Both builders keep the original movies by default. Select **Skip Apple Arcade startup splash** or use `--skip-startup-splash` with the Windows provider to replace only the nine logo clips. Rebuild the Android template after manifest changes. Test both settings on successive builds and confirm the payload index changes and story movies stay intact.
+
+Keep bundle extraction enabled until the runtime can open the full bundle set directly from the APK. The current loader expects files under `data/cache/ab/`.

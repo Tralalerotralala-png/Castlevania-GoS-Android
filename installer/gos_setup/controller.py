@@ -173,7 +173,10 @@ class SetupController:
             raise SetupError("The local setup receipt identity is damaged.")
         return value
 
-    def build(self, path: Path, output_directory: Path, provider_path: Path | None = None) -> dict:
+    def build(self, path: Path, output_directory: Path, provider_path: Path | None = None,
+              *, skip_startup_splash: bool = False) -> dict:
+        from .provider import splash_options
+        options = splash_options(skip_startup_splash)
         with self._busy():
             self._emit("Checking the local build tools…", "preflight", 0.0)
             provider = load_provider(Path(provider_path) if provider_path is not None else self._default_provider())
@@ -214,6 +217,7 @@ class SetupController:
                                "app_directory": str(app), "output_directory": str(build_output),
                                "package_id": provider.package_id, "target_abi": "arm64-v8a",
                                "output_kind": "game-self-contained-unsigned"}
+                    request.update(options)
                     request_file, result_file = job / "request.json", job / "result.json"
                     write_json(request_file, request)
                     provider.verify()
@@ -243,9 +247,12 @@ class SetupController:
                     self._check_cancelled()
                     if not result_file.is_file():
                         raise SetupError("The build provider did not return a completed result.")
-                    unsigned = validate_provider_result(strict_json(reject_links(result_file)), request_id=request_id,
+                    result = strict_json(reject_links(result_file))
+                    unsigned = validate_provider_result(result, request_id=request_id,
                                                         donor=donor, output=build_output, package_id=provider.package_id)
                     self._emit("Checking the complete game payload…", "audit", 0.60)
+                    if options and result.get("skip_startup_splash") is not True:
+                        raise SetupError("This provider did not confirm skipping the startup splash. Update the builder.")
                     audit = audit_apk(unsigned, framework_sha256=donor.framework_sha256,
                                       metadata_sha256=donor.policy.metadata_sha256, cancelled=self._cancel)
                     badging = self._runner.run([str(provider.tool("aapt2")), "dump", "badging", str(unsigned)],

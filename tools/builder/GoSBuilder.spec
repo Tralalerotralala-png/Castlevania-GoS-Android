@@ -19,7 +19,7 @@ hiddenimports += [
 
 a = Analysis(
     [str(builder_dir / "gos_builder.py")],
-    pathex=[str(builder_dir), str(shader_dir)],
+    pathex=[str(builder_dir), str(shader_dir), str(builder_dir.parents[1] / "android-builder/app/src/main/python")],
     binaries=binaries,
     datas=datas,
     hiddenimports=hiddenimports,

@@ -46,6 +46,7 @@ public class MainActivity extends Activity {
     private TextView statusLabel;
     private ProgressBar progressBar;
     private Button pickButton;
+    private android.widget.CheckBox skipSplash;
     private Button buildButton;
     private Button installButton;
 
@@ -137,6 +138,13 @@ public class MainActivity extends Activity {
         pickButton = makeButton("1. Select iOS 1.4.2 .ipa", Color.parseColor("#352E47"), gold);
         pickButton.setOnClickListener(v -> pickIpa());
         card.addView(pickButton);
+        skipSplash = new android.widget.CheckBox(this);
+        skipSplash.setText("Skip Apple Arcade startup splash");
+        skipSplash.setTextColor(gold);
+        skipSplash.setChecked(false);
+        skipSplash.setSaveEnabled(false);
+        skipSplash.setTooltipText("Replaces the intro logos with a brief blank clip. Keeps all story movies.");
+        card.addView(skipSplash);
 
         progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progressBar.setMax(1000);
@@ -274,6 +282,7 @@ public class MainActivity extends Activity {
         busy = active;
         runOnUiThread(() -> {
             pickButton.setEnabled(!active);
+            skipSplash.setEnabled(!active);
             buildButton.setEnabled(!active && selectedIpaUri != null);
             installButton.setEnabled(!active && builtApkFile != null && builtApkFile.isFile());
             if (active) {
@@ -292,6 +301,7 @@ public class MainActivity extends Activity {
     private void runBuildPipeline(File directIpaFile) {
         if (busy) return;
         if (directIpaFile == null && selectedIpaUri == null) return;
+        final boolean skipStartupSplash = skipSplash.isChecked();
         setBusy(true);
         progressBar.setProgress(10);
         statusLabel.setText("Preparing local workspace…");
@@ -322,7 +332,7 @@ public class MainActivity extends Activity {
                         runtimeFile.getAbsolutePath(),
                         new File(getFilesDir(), "work").getAbsolutePath(),
                         unsignedApk.getAbsolutePath(),
-                        cb
+                        cb, skipStartupSplash
                 );
 
                 if (deleteDonorCopy) {
