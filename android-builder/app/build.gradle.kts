@@ -54,9 +54,10 @@ chaquopy {
         buildPython("python3")
         pip {
             options("--no-deps")
-            install("lz4")
-            install("attrs")
-            install("fsspec")
+            install("lz4==4.3.3")
+            install("attrs==23.2.0")
+            install("fsspec==2024.3.0")
+            install("UnityPy==1.25.4")
         }
     }
 }
