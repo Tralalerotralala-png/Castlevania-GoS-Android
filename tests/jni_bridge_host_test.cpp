@@ -25,6 +25,9 @@ jlongArray Java_org_gosrecomp_unitybridge_NativeBridge_nativeTouchSnapshot(JNIEn
 #define N(name) Java_org_gosrecomp_unitybridge_NativeBridge_##name
 int main() {
     JNIEnv env; jclass cls = nullptr;
+    // Null JNIEnv guards must fail closed without touching bridge state.
+    CHECK(N(nativeTouchSnapshot)(nullptr, cls) == nullptr);
+    CHECK(N(nativeMultiTouchSnapshot)(nullptr, cls) == nullptr);
     CHECK(gos_unity_bridge_multitouch_contract_version() == 1);
     CHECK(N(nativeMultiTouchContractVersion)(&env, cls) == 1);
     CHECK(N(nativeTouchContractVersion)(&env, cls) == 1);          // v1 contract number must not change
