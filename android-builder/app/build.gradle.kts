@@ -1,3 +1,12 @@
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+    sharedHttpHeaders = false
+}
+
 plugins {
     id("com.android.application")
     id("com.chaquo.python")
@@ -25,8 +34,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    // MainActivity uses the Gradle versionName for the in-window builder badge.
-    // AGP 8 no longer enables generated BuildConfig fields implicitly.
     buildFeatures {
         buildConfig = true
     }
@@ -54,9 +61,9 @@ chaquopy {
         buildPython("python3")
         pip {
             options("--no-deps")
-            install("lz4")
-            install("attrs")
-            install("fsspec")
+            install("lz4==4.3.3")
+            install("attrs==23.2.0")
+            install("fsspec==2024.3.0")
         }
     }
 }
