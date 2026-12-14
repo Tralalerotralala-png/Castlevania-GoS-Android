@@ -51,11 +51,17 @@ final class LocalApkSigner {
             X509Certificate cert = generateSelfSignedCert(kp);
             ks.setKeyEntry(KEY_ALIAS, kp.getPrivate(), STORE_PASS, new Certificate[]{cert});
             File tmp = new File(context.getFilesDir(), KEYSTORE_NAME + ".tmp");
-            try (FileOutputStream fos = new FileOutputStream(tmp)) {
-                ks.store(fos, STORE_PASS);
-            }
-            if (!tmp.renameTo(ksFile)) {
-                throw new IllegalStateException("Could not save local signing keystore.");
+            try {
+                try (FileOutputStream fos = new FileOutputStream(tmp)) {
+                    ks.store(fos, STORE_PASS);
+                }
+                if (!tmp.renameTo(ksFile)) {
+                    throw new IllegalStateException("Could not save local signing keystore.");
+                }
+            } finally {
+                if (tmp.isFile() && !tmp.delete()) {
+                    tmp.deleteOnExit();
+                }
             }
         }
 
@@ -77,11 +83,17 @@ final class LocalApkSigner {
                 .setV2SigningEnabled(true)
                 .setV3SigningEnabled(true)
                 .build();
-        signer.sign();
-        verify(context, tmpOut);
-        java.nio.file.Files.move(tmpOut.toPath(), signedApk.toPath(),
-                java.nio.file.StandardCopyOption.ATOMIC_MOVE,
-                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        try {
+            signer.sign();
+            verify(context, tmpOut);
+            java.nio.file.Files.move(tmpOut.toPath(), signedApk.toPath(),
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            if (tmpOut.isFile() && !tmpOut.delete()) {
+                tmpOut.deleteOnExit();
+            }
+        }
     }
 
     static byte[] verify(Context context, File apk) throws Exception {
