@@ -1,0 +1,4 @@
+# Runtime-only packages imported by the on-device and host builder tests.
+attrs==26.1.0
+fsspec==2026.9.0
+lz4==4.4.5

@@ -47,7 +47,7 @@ jobs:
           ctest --test-dir build-host --output-on-failure
       - name: G3 safe synthetic source and virtual-slot tests (no private original files)
         run: |
-          python3 -m pip install --disable-pip-version-check lz4 attrs fsspec
+          python3 -m pip install --disable-pip-version-check --require-hashes -r installer/requirements-runtime.lock
           python3 -m unittest discover -s tests -p 'test_ios142_controller.py' -v
           python3 -m unittest discover -s tests -p 'test_read_installed_candidate.py' -v
           python3 -m unittest discover -s tests -p 'test_builder_pipeline.py' -v
