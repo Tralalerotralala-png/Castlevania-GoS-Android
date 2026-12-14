@@ -22,6 +22,13 @@ This project brings the complete, self-contained **iOS 1.4.2** edition natively 
 - **Game updates** — Use the same builder and device you used for the original installation. Keep your signing key and back up your saves before switching devices.
 - **Portable Windows setup app (`GoSSetup.exe`):** retro 16-bit gothic pixel-art GUI for checking your iOS 1.4.2 `.ipa`, organizing builds, signing APKs locally, and optionally installing directly to your phone over USB.
 
+## For Developers: Build & Test Locally
+
+See `BUILDING.md` for full SDK/NDK `27.2.12479018` setup instructions. To verify changes locally before opening a pull request:
+1. Run `ctest --test-dir build-host` for host parsers.
+2. Run `python3 -m unittest discover -s tests` for Python regression tests.
+3. Run `gitleaks git --redact --ignore-gitleaks-allow --config .gitleaks.toml .` for credential scanning.
+
 ## How to set it up (Step-by-Step)
 
 > **Updating an existing game?** Back up your saves first. If Android rejects the update, **do not uninstall the game or clear its data**. Use the original builder and signing key. A different key can prevent Android from accepting the update.
@@ -35,72 +42,3 @@ Builder 1.1.5 creates game version `1.4.2-recompv17`. Rebuild and install the ga
 - Your own unmodified **iOS 1.4.2** `.ipa` file for *Castlevania: Grimoire of Souls*.
 - An **Android phone** running **Android 8.0 or newer** (64-bit ARM64).
 - A **USB cable** (optional, only if you want `GoSSetup.exe` to install the APK onto your phone for you).
-
-### Steps
-1. **Download the Windows setup & builder package:**
-   - Open the [**Releases**](../../releases) page on GitHub.
-   - Download **`GoSRecomp-Android-v1.1.5-Windows-x64.zip`** (do **not** download "Source code" unless you are a developer building from source).
-   - Right-click the `.zip` file -> **Extract All...** into a new, empty folder on your PC (for example, `C:\GoSSetup`). Keep `GoSSetup.exe` and the `providers` folder together in that extracted folder.
-2. **Open `GoSSetup.exe`:**
-   - Double-click **`GoSSetup.exe`** inside that extracted folder.
-   - Wait a few seconds for it to unpack and appear. *(If Windows SmartScreen shows "Windows protected your PC", click **More info** -> **Run anyway** - the tool is not code-signed, and you can verify its `.sha256` file from the Releases page.)*
-3. **Select and check your `.ipa` file:**
-   - Drag and drop your **iOS 1.4.2** `.ipa` file onto the altar box in the window (or click **Browse...** to pick it).
-   - Click **Check game file**. This verifies on your own PC that your `.ipa` is intact and matches the supported iOS 1.4.2 version. Nothing is ever uploaded.
-4. **Build your Android APK locally:**
-   - Click **Prepare Android APK** and wait a few minutes while `GoSSetup` converts the shaders/assets from your `.ipa`, packages the Android runtime, and signs **`GoSRecomp.apk`** inside your chosen output folder.
-5. **Install onto your Android phone:**
-   - You can either copy the finished **`GoSRecomp.apk`** to your phone and tap it to install normally, **or** let `GoSSetup.exe` install it over USB:
-   - On your phone: open **Settings -> About phone** and tap **Build number** 7 times to unlock Developer Options, then open **Developer options** and turn on **USB debugging**.
-   - Plug your phone into your PC with a USB cable and tap **Allow** on the phone's USB debugging prompt.
-   - In `GoSSetup.exe`, click **Refresh**, pick your phone from the dropdown, and click **Install**.
-
-### Option B: Build Directly on Your Android Phone (No PC Needed)
-
-> **Android builder download:** Download the latest builder from the [Releases](../../releases) page.
-
-1. Download **`GoSBuilder-Android-v1.1.5-arm64.apk`** from the [**Releases**](../../releases) page directly on your phone (Android 8.0+ ARM64, ~5 GB free space recommended during conversion) and install it.
-2. Open **GoSRecomp Builder**, tap **1. Select iOS 1.4.2 .ipa**, and pick your unmodified **iOS 1.4.2** `.ipa` file.
-3. Tap **2. Build GoSRecomp.apk** and wait a few minutes while it converts your game assets/shaders locally and signs the APK with your phone's local key.
-4. Tap **3. Install GoSRecomp.apk** when finished (allow "Install unknown apps" for GoSRecomp Builder if prompted).
-
-## Back up and restore saves
-
-Close the game first. Keep your `.gosbak` file somewhere private, outside the game folder.
-
-- **Windows** — Connect over USB, click **Refresh**, select your device and choose **Back up**. To restore, choose **Restore** and open **Review Windows backup** on the device.
-- **Android** — Tap **Back up or restore saves** in the builder. Choose **Back up saves** or **Restore from file**.
-
-Windows can back up older installations. Restoring and Android backups require the updated game (`1.4.2-recompv17`). Save the 12-character backup ID. Match it with the ID on your device before confirming, especially if two backups use the same slots.
-
-**Restore replaces every slot and the settings saved with them.** You may need to select your language again after reinstalling. Use **Undo last restore** to recover the previous set. Only open backups you trust.
-
-## Status
-
-The story, hub, quests, in-game store, summons, roster, upgrades, and particle effects run on ARM64 Android hardware. Known items still being tracked:
-
-- **Controller support ([#2](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/2)):** Gamepad Info labels, common controller layouts, D-pad/stick input, gameplay controls, and remapping are supported. More controller models still need testing.
-- **Startup video playback:** Startup movies are now emitted into both the direct APK asset namespace and the verified external payload namespace. Devices that still report the video dialog should include the device model and Android media codec details in an issue.
-- **Bluetooth audio routing:** connecting Bluetooth headphones mid-session can mute background music while sound effects continue playing. Workaround: connect Bluetooth headphones before launching the game.
-- **Wider device & late-campaign testing:** broader GPU/Android coverage and late-campaign regression checks remain ongoing.
-
-## Developer docs
-
-- [BUILDING.md](BUILDING.md) - Android SDK/NDK diagnostic builds, host unit tests, and contributor rules.
-- [installer/README.md](installer/README.md) - Technical details on how `GoSSetup.exe` is built and audited.
-- [RELEASE_NOTES.md](RELEASE_NOTES.md) - current release changelog and supported iOS 1.4.2 file details.
-
-## Reporting bugs
-
-Include your Android version, GPU family, release version, reproduction steps, and expected vs. observed behavior. Keep reports text-only - never attach original `.ipa` files, `.apk` files, game assets, serial numbers, or personal save data.
-
-## Support
-
-If you find my open-source tools and projects useful, you can support ongoing development on [Ko-fi](https://ko-fi.com/jukenews). Donations are completely optional and never required.
-
-## Credits & License
-
-- [BLSNCVS / GoSRecomp](https://github.com/BLSNCVS/Castlevania-Grimoire-of-Souls-Recomp) - upstream static recompilation project ([MIT License](https://github.com/BLSNCVS/Castlevania-Grimoire-of-Souls-Recomp/blob/main/LICENSE)).
-- [Unleashed Recompiled](https://github.com/hedge-dev/UnleashedRecomp) - inspiration for static recompilation.
-
-Third-party licenses are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Castlevania is a trademark of Konami.
