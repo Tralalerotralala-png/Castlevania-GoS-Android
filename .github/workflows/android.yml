@@ -12,15 +12,22 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@3a4f6e1af504cf6a31855fa899c6fa5358507fa0
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b3b955047233ef79f8
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: 'requirements-ci.txt'
+      - uses: android-actions/setup-android@10712ff7f8188147d3298c4f9dfc1fb297eef9f9
         with:
           packages: platform-tools
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@df705e0c586a12b87484a29410cb66921bc6f406
         with:
           gradle-version: '8.9'
       - name: Install pinned Android SDK/NDK/CMake
@@ -47,7 +54,7 @@ jobs:
           ctest --test-dir build-host --output-on-failure
       - name: G3 safe synthetic source and virtual-slot tests (no private original files)
         run: |
-          python3 -m pip install --disable-pip-version-check lz4 attrs fsspec
+          python3 -m pip install --disable-pip-version-check --require-hashes -r requirements-ci.txt
           python3 -m unittest discover -s tests -p 'test_ios142_controller.py' -v
           python3 -m unittest discover -s tests -p 'test_read_installed_candidate.py' -v
           python3 -m unittest discover -s tests -p 'test_builder_pipeline.py' -v
@@ -96,7 +103,7 @@ jobs:
           gitleaks git --redact --ignore-gitleaks-allow --config .gitleaks.toml .
       - name: Upload AAR APKs and failure evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf888
         with:
           name: gos-arm64-android-ci-evidence
           if-no-files-found: warn
