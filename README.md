@@ -61,46 +61,26 @@ Builder 1.1.5 creates game version `1.4.2-recompv17`. Rebuild and install the ga
 
 1. Download **`GoSBuilder-Android-v1.1.5-arm64.apk`** from the [**Releases**](../../releases) page directly on your phone (Android 8.0+ ARM64, ~5 GB free space recommended during conversion) and install it.
 2. Open **GoSRecomp Builder**, tap **1. Select iOS 1.4.2 .ipa**, and pick your unmodified **iOS 1.4.2** `.ipa` file.
-3. Tap **2. Build GoSRecomp.apk** and wait a few minutes while it converts your game assets/shaders locally and signs the APK with your phone's local key.
-4. Tap **3. Install GoSRecomp.apk** when finished (allow "Install unknown apps" for GoSRecomp Builder if prompted).
+3. Tap **2. Build GoSRecomp.apk** and wait a few minutes while it converts your game assets/shaders locally and signs the APK with your custom key or debug keystore.
 
-## Back up and restore saves
+## For Developers: Contributor Quickstart & Local CI
 
-Close the game first. Keep your `.gosbak` file somewhere private, outside the game folder.
+### Module Map
+- `android/`: Native C++ recompiled runtime, Metal-to-GLES 3.0 renderer, and JNI bridge.
+- `android-builder/`: Chaquopy-powered Python Android application for asset extraction and local APK signing.
+- `installer/`: Windows Python/PyQt GUI (`GoSSetup.exe`) for desktop IPA verification and USB installation.
+- `docs/`: Release runbooks and architecture documentation.
 
-- **Windows** — Connect over USB, click **Refresh**, select your device and choose **Back up**. To restore, choose **Restore** and open **Review Windows backup** on the device.
-- **Android** — Tap **Back up or restore saves** in the builder. Choose **Back up saves** or **Restore from file**.
+### Local Prerequisites
+- Java 17 SDK & Gradle 8.9
+- Python 3.12 with pip
+- Android SDK 30/35, NDK 27.2.12479018, and CMake 3.22.1
+- `glslang-tools`, `lz4`, `attrs`, `fsspec`
 
-Windows can back up older installations. Restoring and Android backups require the updated game (`1.4.2-recompv17`). Save the 12-character backup ID. Match it with the ID on your device before confirming, especially if two backups use the same slots.
-
-**Restore replaces every slot and the settings saved with them.** You may need to select your language again after reinstalling. Use **Undo last restore** to recover the previous set. Only open backups you trust.
-
-## Status
-
-The story, hub, quests, in-game store, summons, roster, upgrades, and particle effects run on ARM64 Android hardware. Known items still being tracked:
-
-- **Controller support ([#2](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/2)):** Gamepad Info labels, common controller layouts, D-pad/stick input, gameplay controls, and remapping are supported. More controller models still need testing.
-- **Startup video playback:** Startup movies are now emitted into both the direct APK asset namespace and the verified external payload namespace. Devices that still report the video dialog should include the device model and Android media codec details in an issue.
-- **Bluetooth audio routing:** connecting Bluetooth headphones mid-session can mute background music while sound effects continue playing. Workaround: connect Bluetooth headphones before launching the game.
-- **Wider device & late-campaign testing:** broader GPU/Android coverage and late-campaign regression checks remain ongoing.
-
-## Developer docs
-
-- [BUILDING.md](BUILDING.md) - Android SDK/NDK diagnostic builds, host unit tests, and contributor rules.
-- [installer/README.md](installer/README.md) - Technical details on how `GoSSetup.exe` is built and audited.
-- [RELEASE_NOTES.md](RELEASE_NOTES.md) - current release changelog and supported iOS 1.4.2 file details.
-
-## Reporting bugs
-
-Include your Android version, GPU family, release version, reproduction steps, and expected vs. observed behavior. Keep reports text-only - never attach original `.ipa` files, `.apk` files, game assets, serial numbers, or personal save data.
-
-## Support
-
-If you find my open-source tools and projects useful, you can support ongoing development on [Ko-fi](https://ko-fi.com/jukenews). Donations are completely optional and never required.
-
-## Credits & License
-
-- [BLSNCVS / GoSRecomp](https://github.com/BLSNCVS/Castlevania-Grimoire-of-Souls-Recomp) - upstream static recompilation project ([MIT License](https://github.com/BLSNCVS/Castlevania-Grimoire-of-Souls-Recomp/blob/main/LICENSE)).
-- [Unleashed Recompiled](https://github.com/hedge-dev/UnleashedRecomp) - inspiration for static recompilation.
-
-Third-party licenses are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Castlevania is a trademark of Konami.
+### Local Verification & Build
+See `BUILDING.md` for full SDK/NDK setup. Run local tests and verification via:
+```bash
+ctest --test-dir build-host
+python3 -m unittest discover -s tests
+gitleaks detect --source .
+```
