@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gc
 from collections import namedtuple
 from os.path import basename
 from typing import TYPE_CHECKING, Dict, Optional
@@ -74,11 +75,12 @@ class File:
                 yield f
 
     def read_files(self, reader: EndianBinaryReader, files: list):
-        # read file data and convert it
-        for node in files:
+        # read file data and convert in chunks with memory guard
+        for idx, node in enumerate(files):
             reader.Position = node.offset
             name = node.path
-            node_reader = EndianBinaryReader(reader.read(node.size), offset=(reader.BaseOffset + node.offset))
+            raw_data = reader.read(node.size)
+            node_reader = EndianBinaryReader(raw_data, offset=(reader.BaseOffset + node.offset))
             f = ImportHelper.parse_file(node_reader, self, name, is_dependency=self.is_dependency)
 
             if isinstance(f, (EndianBinaryReader, SerializedFile.SerializedFile)):
@@ -88,6 +90,9 @@ class File:
             # required for BundleFiles
             f.flags = getattr(node, "flags", 0)
             self.files[name] = f
+
+            if idx % 10 == 0:
+                gc.collect()
 
     def get_writeable_cab(self, name: Optional[str] = None):
         """
