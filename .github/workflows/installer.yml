@@ -42,7 +42,7 @@ jobs:
         run: python -m unittest discover -s installer/tests -v
       - name: Install builder Python deps and test builder pipeline
         run: |
-          python -m pip install lz4 attrs fsspec
+          python -m pip install --require-hashes -r installer/requirements-runtime.lock
           python -m unittest discover -s tests -p 'test_builder_pipeline.py' -v
 
   windows-portable:
