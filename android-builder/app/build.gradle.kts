@@ -57,6 +57,7 @@ chaquopy {
             install("lz4")
             install("attrs")
             install("fsspec")
+            install("UnityPy==1.25.4")
         }
     }
 }
