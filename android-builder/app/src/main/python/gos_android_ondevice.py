@@ -131,7 +131,14 @@ def _pipeline_fingerprint() -> str:
         targets.append((__name__, None))
     targets.extend(
         (Path(name).stem, name)
-        for name in ("convert_shaders_gles3.py", "convert_shaders.py", "msl2gles3.py", "msl2hlsl.py")
+        for name in (
+            "convert_shaders_gles3.py",
+            "convert_shaders.py",
+            "gles3_rewrite.py",
+            "msl2gles3.py",
+            "msl2hlsl.py",
+            "shader_blob.py",
+        )
     )
 
     for mod_name, filename in targets:

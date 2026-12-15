@@ -134,7 +134,14 @@ def _pipeline_fingerprint() -> str:
         return _sha256_file(Path(sys.executable))
     shader_dir = Path(__file__).resolve().parents[1] / "shaders"
     parts = [Path(__file__).read_bytes()]
-    for name in ("convert_shaders_gles3.py", "convert_shaders.py", "msl2gles3.py", "msl2hlsl.py"):
+    for name in (
+        "convert_shaders_gles3.py",
+        "convert_shaders.py",
+        "gles3_rewrite.py",
+        "msl2gles3.py",
+        "msl2hlsl.py",
+        "shader_blob.py",
+    ):
         p = shader_dir / name
         if p.is_file():
             parts.append(p.read_bytes())

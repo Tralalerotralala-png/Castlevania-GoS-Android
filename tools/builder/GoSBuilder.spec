@@ -6,11 +6,21 @@ builder_dir = Path(SPECPATH)
 shader_dir = builder_dir.parent / "shaders"
 
 datas, binaries, hiddenimports = collect_all("UnityPy")
+for _rs_pkg in ("gles3_rewrite_rs", "shader_blob_rs"):
+    try:
+        _d, _b, _h = collect_all(_rs_pkg)
+        datas += _d
+        binaries += _b
+        hiddenimports += _h
+    except Exception:
+        pass
 hiddenimports += [
     "convert_shaders_gles3",
     "convert_shaders",
+    "gles3_rewrite",
     "msl2gles3",
     "msl2hlsl",
+    "shader_blob",
     "lz4",
     "lz4.block",
     "PIL",

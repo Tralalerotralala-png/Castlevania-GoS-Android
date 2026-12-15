@@ -1,4 +1,13 @@
-# Castlevania: Grimoire of Souls (Android ARM64) — v1.1.3 Release Notes
+# Castlevania: Grimoire of Souls (Android ARM64) — v1.1.6 Release Notes
+
+## What's new in `v1.1.6`
+
+* **Rust-Accelerated Shader Rewriter (`gles3-rewrite-rs`):** Extracted the pure GLES3 shader rewriter (`tools/shaders/gles3_rewrite.py`) and enabled the 5 fastest native Rust functions (`select_helpers` **26.0×**, `rewrite_body_to_glsl` **6.4×**, `rewrite_comparisons` **5.0×**, `strip_half_literals` **3.1×**, `tokenize_glsl` **2.0×**). Passed `rust-anything gate` (`1,889/1,889` recorded + `615` held-out cases).
+* **Rust Binary Shader Table Writer (`shader-blob-rs`):** Extracted binary Unity subprogram table helpers (`tools/shaders/shader_blob.py`) and enabled `write_entries` in Rust (**6.6×** faster; `2,931 ns` -> `444 ns`). Passed `rust-anything gate` (`639/639` recorded + `142` held-out cases, `100%` line coverage).
+* **Synced Windows & Android Builders (`v1.1.6`):** Bundled native Rust shader extensions into `GoSRecomp-Android-v1.1.6-Windows-x64.zip` and synced the shared shader pipeline modules into `GoSBuilder-Android-v1.1.6-arm64.apk`.
+* **CI & Signing Hygiene (`45f962d`):** Pinned GitHub Actions versions and cleaned temporary APK signing files.
+
+---
 
 ## What's new in `v1.1.3`
 
