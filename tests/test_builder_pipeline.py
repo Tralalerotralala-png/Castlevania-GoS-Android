@@ -284,7 +284,7 @@ class BuilderPipelineTests(unittest.TestCase):
 
         def resources(version, es=0x30000):
             data = ("org.gosrecomp.android\0org.gosrecomp.bootstrap.SaveActivity\0" +
-                    version + "\0").encode("utf-16le") + b"\x08\x00\x00\x10\x76\x00\x00\x00"
+                    version + "\0").encode("utf-16le") + b"\x08\x00\x00\x10\x77\x00\x00\x00"
             data += b"\x08\x00\x00\x11" + struct.pack("<I", es)
             nested = io.BytesIO()
             with zipfile.ZipFile(nested, "w") as base:
@@ -292,11 +292,11 @@ class BuilderPipelineTests(unittest.TestCase):
                 base.writestr("resources.arsc", b"table")
             return nested.getvalue()
 
-        for version in ("1.4.2-recompv1", "1.4.2-recompv15", "1.4.2-recompv16", "1.4.2-recompv17", "1.4.2-recompv180"):
+        for version in ("1.4.2-recompv1", "1.4.2-recompv15", "1.4.2-recompv16", "1.4.2-recompv17", "1.4.2-recompv18", "1.4.2-recompv190"):
             with self.assertRaises(RuntimeError):
                 ondev._checked_base_resources(resources(version))
-        current = resources("1.4.2-recompv18")
-        upgraded = resources("1.4.2-recompv18", 0x30001)
+        current = resources("1.4.2-recompv19")
+        upgraded = resources("1.4.2-recompv19", 0x30001)
         self.assertEqual(ondev._checked_base_resources(upgraded, True), upgraded)
         with self.assertRaises(RuntimeError):
             ondev._checked_base_resources(upgraded)

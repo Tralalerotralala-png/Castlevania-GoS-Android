@@ -1,5 +1,12 @@
 # Castlevania: Grimoire of Souls (Android ARM64) release notes
 
+## v1.1.8 - Opening video playback and optional skip
+
+- Both builders now put the opening movie in both locations the game can use at startup.
+- Choose **Skip opening video** to replace the intro with a brief blank clip. The Apple splash switch remains separate. Story movies are unchanged.
+- Windows can now prepare larger APKs with the original opening movie included.
+- Back up your saves, then rebuild and install `1.4.2-recompv19` with the same builder and signing key. [Odin 3 Max playback](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/31) still needs confirmation.
+
 ## v1.1.7 - Improved text on supported phones
 
 - Both builders test a new way to display outlined text that can appear as black boxes. This affects stage banners, hit counters and other labels. The [F7 tutorial report](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/23) still needs a retest.

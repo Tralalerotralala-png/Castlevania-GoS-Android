@@ -5,6 +5,14 @@ produces the Android ARM64 bridge, bootstrap importer, installer and clean-room
 diagnostic tools. It does not contain the original game payload, donor archive,
 translated game objects, signing keys or private Unity distribution.
 
+## v1.1.8 builder handoff
+
+Based on PR #32 (`10d2ea9`). Both builders must display 1.1.8. The Android builder
+uses code 118. Both game outputs must report `org.gosrecomp.android`,
+`1.4.2-recompv19`, code 119. Regenerate both resource templates with
+`android_template.py` using 119 and 1.4.2-recompv19, once with `--text-es31`
+and once without. Follow the Windows staging and movie checks below.
+
 ## Black-box text [#23](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/23#issuecomment-7727484453) — candidate, F7 unverified
 
 Both v1.1.7 builders generate `org.gosrecomp.android` version 118 (`1.4.2-recompv18`).

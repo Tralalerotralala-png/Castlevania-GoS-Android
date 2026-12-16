@@ -12,8 +12,8 @@ android {
         applicationId = "org.gosrecomp.builder"
         minSdk = 26
         targetSdk = 34
-        versionCode = 117
-        versionName = "1.1.7"
+        versionCode = 118
+        versionName = "1.1.8"
 
         ndk {
             abiFilters += listOf("arm64-v8a")

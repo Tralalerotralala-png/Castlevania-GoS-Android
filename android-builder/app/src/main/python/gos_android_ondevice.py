@@ -602,8 +602,8 @@ def _checked_base_resources(base_res_bytes: bytes, text310: bool = False) -> byt
                 or manifest[:4] != b"\x03\x00\x08\x00"
                 or int.from_bytes(manifest[4:8], "little") != len(manifest)
                 or any((s + "\0").encode("utf-16le") not in manifest for s in
-                       ("org.gosrecomp.android", "1.4.2-recompv18", "org.gosrecomp.bootstrap.SaveActivity"))
-                or b"\x08\x00\x00\x10\x76\x00\x00\x00" not in manifest
+                       ("org.gosrecomp.android", "1.4.2-recompv19", "org.gosrecomp.bootstrap.SaveActivity"))
+                or b"\x08\x00\x00\x10\x77\x00\x00\x00" not in manifest
                 or b"\x08\x00\x00\x11" + struct.pack("<I", 0x30001 if text310 else 0x30000) not in manifest):
             raise RuntimeError("Game resources are outdated. Update the builder and try again.")
     return base_res_bytes
