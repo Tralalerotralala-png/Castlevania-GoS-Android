@@ -199,9 +199,10 @@ class SetupController:
             return False
 
     def build(self, path: Path, output_directory: Path, provider_path: Path | None = None,
-              *, skip_startup_splash: bool = False, device_id: str | None = None) -> dict:
+              *, skip_startup_splash: bool = False, skip_opening_video: bool = False,
+              device_id: str | None = None) -> dict:
         from .provider import splash_options
-        options = splash_options(skip_startup_splash)
+        options = splash_options(skip_startup_splash, skip_opening_video)
         with self._busy():
             self._emit("Checking the local build tools…", "preflight", 0.0)
             provider = load_provider(Path(provider_path) if provider_path is not None else self._default_provider())
@@ -281,8 +282,9 @@ class SetupController:
                     unsigned = validate_provider_result(result, request_id=request_id,
                                                         donor=donor, output=build_output, package_id=provider.package_id)
                     self._emit("Checking the complete game payload…", "audit", 0.60)
-                    if options and result.get("skip_startup_splash") is not True:
-                        raise SetupError("This provider did not confirm skipping the startup splash. Update the builder.")
+                    for option in ("skip_startup_splash", "skip_opening_video"):
+                        if result.get(option, False) is not options.get(option, False):
+                            raise SetupError("This provider did not confirm the selected startup videos. Update the builder.")
                     audit = audit_apk(unsigned, framework_sha256=donor.framework_sha256,
                                       metadata_sha256=donor.policy.metadata_sha256, cancelled=self._cancel)
                     badging = self._runner.run([str(provider.tool("aapt2")), "dump", "badging", str(unsigned)],

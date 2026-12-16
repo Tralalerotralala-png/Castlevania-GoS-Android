@@ -47,6 +47,7 @@ public class MainActivity extends Activity {
     private ProgressBar progressBar;
     private Button pickButton;
     private android.widget.CheckBox skipSplash;
+    private android.widget.CheckBox skipOpening;
     private Button buildButton;
     private Button installButton;
 
@@ -145,6 +146,12 @@ public class MainActivity extends Activity {
         skipSplash.setSaveEnabled(false);
         skipSplash.setTooltipText("Replaces the intro logos with a brief blank clip. Keeps all story movies.");
         card.addView(skipSplash);
+        skipOpening = new android.widget.CheckBox(this);
+        skipOpening.setText("Skip opening video");
+        skipOpening.setTextColor(gold);
+        skipOpening.setSaveEnabled(false);
+        skipOpening.setTooltipText("Use a brief blank clip if the opening video fails to play. Story movies stay unchanged.");
+        card.addView(skipOpening);
 
         progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progressBar.setMax(1000);
@@ -283,6 +290,7 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> {
             pickButton.setEnabled(!active);
             skipSplash.setEnabled(!active);
+            skipOpening.setEnabled(!active);
             buildButton.setEnabled(!active && selectedIpaUri != null);
             installButton.setEnabled(!active && builtApkFile != null && builtApkFile.isFile());
             if (active) {
@@ -302,6 +310,7 @@ public class MainActivity extends Activity {
         if (busy) return;
         if (directIpaFile == null && selectedIpaUri == null) return;
         final boolean skipStartupSplash = skipSplash.isChecked();
+        final boolean skipOpeningVideo = skipOpening.isChecked();
         setBusy(true);
         progressBar.setProgress(10);
         statusLabel.setText("Preparing local workspace…");
@@ -334,7 +343,7 @@ public class MainActivity extends Activity {
                         runtimeFile.getAbsolutePath(),
                         new File(getFilesDir(), "work").getAbsolutePath(),
                         unsignedApk.getAbsolutePath(),
-                        cb, skipStartupSplash, text310
+                        cb, skipStartupSplash, text310, skipOpeningVideo
                 );
 
                 if (deleteDonorCopy) {

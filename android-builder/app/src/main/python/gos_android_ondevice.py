@@ -617,6 +617,7 @@ def build_from_ipa(
     progress_cb=None,
     skip_startup_splash: bool = False,
     text310: bool = False,
+    skip_opening_video: bool = False,
 ) -> str:
     # Activity recreation can start another worker in the same interpreter.
     with _build_lock:
@@ -625,12 +626,13 @@ def build_from_ipa(
         try:
             msl.TMP_ES31 = text310 is True
             return _build(ipa_path, runtime_zip_path, work_dir, out_unsigned_apk,
-                          progress_cb, skip_startup_splash)
+                          progress_cb, skip_startup_splash, skip_opening_video)
         finally:
             msl.TMP_ES31 = previous
 
 
-def _build(ipa_path, runtime_zip_path, work_dir, out_unsigned_apk, progress_cb, skip_startup_splash):
+def _build(ipa_path, runtime_zip_path, work_dir, out_unsigned_apk, progress_cb,
+           skip_startup_splash, skip_opening_video):
     def report(frac: float, msg: str) -> None:
         if progress_cb is not None:
             try:
@@ -770,7 +772,7 @@ def _build(ipa_path, runtime_zip_path, work_dir, out_unsigned_apk, progress_cb, 
                 zout.writestr(_aligned_zipinfo(zout, arc, align=4), p.read_bytes())
 
             movie_dir = app_dir / "Data" / "Raw" / "Movie"
-            write_movies(zout, movie_dir, rows, skip_startup_splash)
+            write_movies(zout, movie_dir, rows, skip_startup_splash, skip_opening_video)
 
             payload_sources: list[tuple[str, Path, int]] = [("UnityFramework", fw, zipfile.ZIP_DEFLATED)]
             for ab_p in sorted(ab_out.rglob("*")):

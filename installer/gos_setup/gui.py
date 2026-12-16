@@ -218,12 +218,18 @@ class SetupWindow:
         self.output_button.grid(row=1, column=2, sticky="ew")
 
         self.skip_splash = tk.BooleanVar(value=False)
-        self.splash_box = tk.Checkbutton(
-            self._outer, text="Skip Apple Arcade startup splash", variable=self.skip_splash,
-            fg=GOLD, bg=BG, selectcolor=PANEL, activeforeground=GOLD_BRIGHT,
-            activebackground=BG, font=("Segoe UI", 10, "bold"))
-        self.splash_box.pack(anchor="w", pady=(6, 0))
-        tk.Label(self._outer, text="Replaces the intro logos with a brief blank clip. Keeps all story movies.",
+        self.skip_opening = tk.BooleanVar(value=False)
+        movies = tk.Frame(self._outer, bg=BG)
+        movies.pack(anchor="w", pady=(6, 0))
+        style = dict(fg=GOLD, bg=BG, selectcolor=PANEL, activeforeground=GOLD_BRIGHT,
+                     activebackground=BG, font=("Segoe UI", 10, "bold"))
+        self.splash_box = tk.Checkbutton(movies, text="Skip Apple Arcade startup splash",
+                                         variable=self.skip_splash, **style)
+        self.opening_box = tk.Checkbutton(movies, text="Skip opening video",
+                                          variable=self.skip_opening, **style)
+        self.splash_box.pack(side="left")
+        self.opening_box.pack(side="left", padx=(12, 0))
+        tk.Label(self._outer, text="Replaces selected videos with a brief blank clip. Keeps all story movies.",
                  fg=MUTED, bg=BG, font=("Segoe UI", 9)).pack(anchor="w")
 
         # 5. Provider Hint + Action Buttons
@@ -704,10 +710,12 @@ class SetupWindow:
         image, output, provider = self.state.image, self.state.output, self.state.provider
         if image is not None and output is not None:
             skip = self.skip_splash.get()
+            opening = self.skip_opening.get()
             index = self.device_combo.current()
             target = self._device_options[index]["device_id"] if 0 <= index < len(self._device_options) else None
             self._start("build", lambda: self.controller.build(
-                image, output, provider_path=provider, skip_startup_splash=skip, device_id=target))
+                image, output, provider_path=provider, skip_startup_splash=skip,
+                skip_opening_video=opening, device_id=target))
 
     def refresh_devices(self) -> None:
         self._start("devices", self.controller.devices)
@@ -844,7 +852,7 @@ class SetupWindow:
         enabled(self.inspect_button, self.state.can_inspect)
         enabled(self.build_button, self.state.can_build)
         enabled(self.cancel_button, not idle and not self._cancel_requested)
-        for widget in (self.splash_box, self.browse_button, self.output_button, self.advanced_button):
+        for widget in (self.splash_box, self.opening_box, self.browse_button, self.output_button, self.advanced_button):
             enabled(widget, idle)
         enabled(self.refresh_button, idle and self.state.install_available)
         self.device_combo.configure(state="readonly" if idle else "disabled")

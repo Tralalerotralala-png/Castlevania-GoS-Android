@@ -101,8 +101,11 @@ def load_provider(path: Path) -> BuildProvider:
     return provider
 
 
-def splash_options(skip_startup_splash: bool) -> dict:
+def splash_options(skip_startup_splash: bool, skip_opening_video: bool = False) -> dict:
     """Keep legacy requests unchanged unless the user opts in."""
     if type(skip_startup_splash) is not bool:
         raise SetupError("The startup splash option must be boolean.")
-    return {"skip_startup_splash": True} if skip_startup_splash else {}
+    if type(skip_opening_video) is not bool:
+        raise SetupError("The opening video option must be boolean.")
+    return {key: True for key, enabled in (("skip_startup_splash", skip_startup_splash),
+                                          ("skip_opening_video", skip_opening_video)) if enabled}

@@ -659,6 +659,7 @@ def build_apk(req: dict, provider_dir: Path, progress_path: Path | None) -> Path
         raise RuntimeError("Bundled Android runtime archive is missing.")
 
     skip_startup_splash = req.get("skip_startup_splash", False)
+    skip_opening_video = req.get("skip_opening_video", False)
     script_fp = _pipeline_fingerprint()
     cache_dir = _cache_root(SUPPORTED_PROFILE)
     ab_cas = cache_dir / "ab_cas"
@@ -784,7 +785,7 @@ def build_apk(req: dict, provider_dir: Path, progress_path: Path | None) -> Path
                 zout.write(p, f"assets/ab/{p.name}", compress_type=zipfile.ZIP_STORED)
 
             movie_dir = app_dir / "Data" / "Raw" / "Movie"
-            write_movies(zout, movie_dir, rows, skip_startup_splash)
+            write_movies(zout, movie_dir, rows, skip_startup_splash, skip_opening_video)
 
             payload_sources: list[tuple[str, Path, int]] = [("UnityFramework", fw, zipfile.ZIP_DEFLATED)]
             for ab_p in sorted(ab_out.rglob("*")):
@@ -819,10 +820,13 @@ def main() -> int:
     parser.add_argument("--request", type=Path, required=True)
     parser.add_argument("--result", type=Path, required=True)
     parser.add_argument("--skip-startup-splash", action="store_true")
+    parser.add_argument("--skip-opening-video", action="store_true")
     args = parser.parse_args()
     req = json.loads(args.request.read_text(encoding="utf-8"))
     if args.skip_startup_splash:
         req["skip_startup_splash"] = True
+    if args.skip_opening_video:
+        req["skip_opening_video"] = True
     provider_dir = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
     progress_path = args.result.resolve().parent / "progress.json"
     apk_path = build_apk(req, provider_dir, progress_path)
@@ -840,6 +844,8 @@ def main() -> int:
     }
     if req.get("skip_startup_splash"):
         result["skip_startup_splash"] = True
+    if req.get("skip_opening_video"):
+        result["skip_opening_video"] = True
     _atomic_json(args.result, result)
     return 0
 

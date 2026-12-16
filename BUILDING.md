@@ -103,10 +103,9 @@ Run the emulator checks in [the release runbook](docs/RELEASE_RUNBOOK.md) before
   conversion at six workers, reducing memory pressure and thermal throttling on
   two- and four-core phones while retaining the existing content-addressed
   cache.
-- APK packaging keeps only the small `Movie/AppleLogo/` startup family in the
-  direct asset namespace. All campaign movies remain in the indexed external
-  payload, eliminating the previous full-movie duplication while preserving
-  startup-video resolution.
+- Both startup paths now include `Movie/AppleLogo/` and `Movie/Opening.mp4`.
+  The opening adds about 44 MiB to a default build. Lucy and the monologues
+  stay in the indexed payload only.
 
 ## Large APK packaging (Android builder)
 
@@ -281,6 +280,16 @@ Before changing a builder or publishing an APK, read the current `Agent Progress
 
 ## Startup splash checks
 
-Both builders keep the original movies by default. Select **Skip Apple Arcade startup splash** or use `--skip-startup-splash` with the Windows provider to replace only the nine logo clips. Rebuild the Android template after manifest changes. Test both settings on successive builds and confirm the payload index changes and story movies stay intact.
+Both builders keep the original movies by default. **Skip Apple Arcade startup splash**
+(`--skip-startup-splash`) replaces only the nine logo clips. **Skip opening video**
+(`--skip-opening-video`) independently replaces `Opening.mp4`. Each selected clip becomes
+a single blank H.264 frame. This still requires a working decoder.
+
+For [#31](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/31),
+v1.1.7 (`8ebe4f1`) lacked the direct opening asset. The Odin 3 Max cause is unconfirmed.
+Test all four option combinations with `python -m unittest discover -s tests -p test_builder_pipeline.py -k movie`.
+Verify identical, stored, four-byte-aligned startup files in both APK paths and one index row per movie.
+On Android 15, check a default build first, then both skips if needed. Confirm the title screen
+appears, a save reloads, and a story movie still plays. Do not clear game data.
 
 Keep bundle extraction enabled until the runtime can open the full bundle set directly from the APK. The current loader expects files under `data/cache/ab/`.

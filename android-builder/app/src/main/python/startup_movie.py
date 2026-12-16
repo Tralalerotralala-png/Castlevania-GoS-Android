@@ -43,25 +43,35 @@ def aligned_entry(archive, name):
     return entry
 
 
-def write_movies(archive, movie_dir, rows, skip_startup_splash=False):
+def write_movies(archive, movie_dir, rows, skip_startup_splash=False, skip_opening_video=False):
     if type(skip_startup_splash) is not bool:
         raise ValueError("skip_startup_splash must be boolean")
+    if type(skip_opening_video) is not bool:
+        raise ValueError("skip_opening_video must be boolean")
     movies = [p for p in sorted(movie_dir.rglob("*")) if p.is_file()]
+    if skip_opening_video and not any(p.relative_to(movie_dir).as_posix() == "Opening.mp4" for p in movies):
+        raise ValueError("Expected Movie/Opening.mp4")
     targets = {p for p in movies if re.fullmatch(
         r"AppleLogo/(?:[^/]+/)*mv_splash_[^/]+\.mp4", p.relative_to(movie_dir).as_posix())}
     if skip_startup_splash and len(targets) != 9:
         raise ValueError("Expected nine Apple Arcade splash clips")
     for path in movies:
         name = "Movie/" + path.relative_to(movie_dir).as_posix()
-        replace = skip_startup_splash and path in targets
-        # Only the logo family is needed before the external payload cache is mounted.
-        if name.startswith("Movie/AppleLogo/"):
-            archive.writestr(aligned_entry(archive, "assets/" + name),
-                             BLACK_FRAME if replace else path.read_bytes())
-        entry = aligned_entry(archive, "assets/gos-payload/" + name)
+        opening = name == "Movie/Opening.mp4"
+        replace = (skip_startup_splash and path in targets) or (skip_opening_video and opening)
+        # Startup may resolve either APK assets or the indexed cache. Stream both
+        # copies from the same source without buffering the full opening in RAM.
+        prefixes = ["assets/gos-payload/"]
+        if opening or name.startswith("Movie/AppleLogo/"):
+            prefixes.insert(0, "assets/")
         digest = hashlib.sha256()
-        with (io.BytesIO(BLACK_FRAME) if replace else path.open("rb")) as source, archive.open(entry, "w") as dest:
-            for block in iter(lambda: source.read(1024 * 1024), b""):
-                digest.update(block)
-                dest.write(block)
+        with (io.BytesIO(BLACK_FRAME) if replace else path.open("rb")) as source:
+            for prefix in prefixes:
+                source.seek(0)
+                entry = aligned_entry(archive, prefix + name)
+                with archive.open(entry, "w") as dest:
+                    for block in iter(lambda: source.read(1024 * 1024), b""):
+                        if prefix == "assets/gos-payload/":
+                            digest.update(block)
+                        dest.write(block)
         rows.append(f"{digest.hexdigest()}\t{entry.file_size}\t{name}")

@@ -150,7 +150,7 @@ class BuilderPipelineTests(unittest.TestCase):
                     p.parent.mkdir(parents=True, exist_ok=True)
                     p.write_bytes(name.encode())
                 indexes = []
-                for args in ((), (True,), (False,)):
+                for args in ((), (True,), (False, True), (True, True), (False,)):
                     buf, rows = io.BytesIO(), []
                     with zipfile.ZipFile(buf, "w") as out:
                         builder.write_movies(out, movies, rows, *args)
@@ -158,20 +158,58 @@ class BuilderPipelineTests(unittest.TestCase):
                     self.assertEqual(len(rows), len(originals))
                     with zipfile.ZipFile(buf) as apk:
                         for name in originals:
-                            expected = BLACK_FRAME if args == (True,) and name in logos else name.encode()
+                            replace = ((args and args[0] and name in logos) or
+                                       (len(args) == 2 and args[1] and name == "Opening.mp4"))
+                            expected = BLACK_FRAME if replace else name.encode()
                             self.assertIn(f"{hashlib.sha256(expected).hexdigest()}\t{len(expected)}\tMovie/{name}", rows)
-                            for prefix in ["assets/gos-payload/"] + (["assets/"] if name.startswith("AppleLogo/") else []):
+                            direct = name.startswith("AppleLogo/") or name == "Opening.mp4"
+                            self.assertEqual(apk.namelist().count("assets/Movie/" + name), int(direct))
+                            for prefix in ["assets/gos-payload/"] + (["assets/"] if direct else []):
                                 info = apk.getinfo(prefix + "Movie/" + name)
                                 self.assertEqual(apk.read(info), expected)
                                 self.assertEqual(info.compress_type, zipfile.ZIP_STORED)
                                 off = info.header_offset
                                 nl, xl = struct.unpack_from("<HH", buf.getvalue(), off + 26)
                                 self.assertEqual((off + 30 + nl + xl) % 4, 0)
-                self.assertEqual(indexes[0], indexes[2])
+                self.assertEqual(indexes[0], indexes[-1])
                 self.assertEqual(len(set(indexes[0]) - set(indexes[1])), 9)
+                self.assertEqual(len(set(indexes[0]) - set(indexes[2])), 1)
+                self.assertEqual(len(set(indexes[0]) - set(indexes[3])), 10)
+                with self.assertRaises(ValueError):
+                    builder.write_movies(None, movies, [], False, "false")
+                (movies / "Opening.mp4").unlink()
+                with self.assertRaisesRegex(ValueError, "Opening"):
+                    builder.write_movies(None, movies, [], False, True)
                 (movies / logos[0]).unlink()
                 with self.assertRaises(ValueError):
                     builder.write_movies(None, movies, [], True)
+
+    def test_opening_flag_reaches_both_builders_without_changing_text_or_logo_choice(self):
+        import json
+        from unittest.mock import patch
+        with patch.object(sys, "path", [str(ANDROID_PY), *sys.path]):
+            windows = _load_module("opening_windows", WIN_BUILDER)
+            android = _load_module("opening_android", ANDROID_PY / "gos_android_ondevice.py")
+        with patch.object(android, "_build") as build:
+            android.build_from_ipa("app", "rt", "work", "apk", None, False, False, True)
+            build.assert_called_once_with("app", "rt", "work", "apk", None, False, True)
+            android.build_from_ipa("app", "rt", "work", "apk", None, False, True)
+            self.assertFalse(build.call_args.args[-1])
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            request, result = root / "request.json", root / "result.json"
+            request.write_text(json.dumps({k: "test" for k in (
+                "request_id", "output_kind", "package_id", "donor_archive_sha256",
+                "framework_sha256", "metadata_sha256")}))
+            apk = root / "test.apk"
+            apk.write_bytes(b"test")
+            argv = ["builder", "--request", str(request), "--result", str(result), "--skip-opening-video"]
+            with patch.object(sys, "argv", argv), patch.object(windows, "build_apk", return_value=apk) as build:
+                self.assertEqual(windows.main(), 0)
+            self.assertIs(build.call_args.args[0]["skip_opening_video"], True)
+            receipt = json.loads(result.read_text())
+            self.assertIs(receipt["skip_opening_video"], True)
+            self.assertNotIn("skip_startup_splash", receipt)
 
     def test_synthetic_clip_structure(self):
         clip = _load_module("clip_helper", ANDROID_PY / "startup_movie.py").BLACK_FRAME

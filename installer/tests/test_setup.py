@@ -122,10 +122,8 @@ class FixtureRunner:
         if Path(args[0]).name == "builder.exe":
             request = strict_json(Path(args[1]))
             self.last_request = request
-            if request.get("skip_startup_splash") is True:
-                result_splash = {"skip_startup_splash": True}
-            else:
-                result_splash = {}
+            result_splash = {key: True for key in ("skip_startup_splash", "skip_opening_video")
+                             if request.get(key) is True}
             output = Path(request["output_directory"]) / "game.apk"
             synthetic_apk(output)
             result = {"schema": 1, "request_id": request["request_id"], "kind": "game-self-contained-unsigned",
@@ -206,6 +204,19 @@ class SetupTests(unittest.TestCase):
         self.runner.result_mutator = lambda result: {k: v for k, v in result.items() if k != "skip_startup_splash"}
         with self.assertRaisesRegex(SetupError, "did not confirm"):
             self.build(skip_startup_splash=True)
+        self.assertFalse(any("sign" in call for call in self.runner.calls))
+
+    def test_opening_can_be_selected_independently_and_resets(self):
+        self.build(skip_opening_video=True)
+        self.assertIs(self.runner.last_request["skip_opening_video"], True)
+        self.assertNotIn("skip_startup_splash", self.runner.last_request)
+        self.build()
+        self.assertNotIn("skip_opening_video", self.runner.last_request)
+
+    def test_missing_opening_receipt_stops_before_signing(self):
+        self.runner.result_mutator = lambda r: {k: v for k, v in r.items() if k != "skip_opening_video"}
+        with self.assertRaisesRegex(SetupError, "did not confirm"):
+            self.build(skip_startup_splash=True, skip_opening_video=True)
         self.assertFalse(any("sign" in call for call in self.runner.calls))
 
     def test_missing_provider_blocks_before_reading_game_or_creating_keys(self):
