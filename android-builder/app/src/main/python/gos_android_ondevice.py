@@ -17,6 +17,7 @@ import stat
 import struct
 import sys
 import tempfile
+import threading
 import types
 import unicodedata
 import uuid
@@ -52,6 +53,7 @@ FRAMEWORK_SHA256_ALIASES = {
 METADATA_SHA256 = "d24ac3c50cdcef981d69519ef7f695be39763472495708efcbee5a6cf8df3250"
 
 GFX_OPENGLES3 = 11
+_build_lock = threading.Lock()
 TARGET_IOS = 9
 TARGET_ANDROID = 13
 STORED_EXTS = (".ress", ".resource", ".png", ".mp4")
@@ -591,7 +593,7 @@ def _aligned_zipinfo(zout: zipfile.ZipFile, arcname: str, align: int = 4) -> zip
     return info
 
 
-def _checked_base_resources(base_res_bytes: bytes) -> bytes:
+def _checked_base_resources(base_res_bytes: bytes, text310: bool = False) -> bytes:
     """Use aapt2's compiled game manifest verbatim. Never resize binary XML strings."""
     with zipfile.ZipFile(io.BytesIO(base_res_bytes)) as base:
         manifest = base.read("AndroidManifest.xml")
@@ -600,8 +602,9 @@ def _checked_base_resources(base_res_bytes: bytes) -> bytes:
                 or manifest[:4] != b"\x03\x00\x08\x00"
                 or int.from_bytes(manifest[4:8], "little") != len(manifest)
                 or any((s + "\0").encode("utf-16le") not in manifest for s in
-                       ("org.gosrecomp.android", "1.4.2-recompv17", "org.gosrecomp.bootstrap.SaveActivity"))
-                or b"\x08\x00\x00\x10\x75\x00\x00\x00" not in manifest):
+                       ("org.gosrecomp.android", "1.4.2-recompv18", "org.gosrecomp.bootstrap.SaveActivity"))
+                or b"\x08\x00\x00\x10\x76\x00\x00\x00" not in manifest
+                or b"\x08\x00\x00\x11" + struct.pack("<I", 0x30001 if text310 else 0x30000) not in manifest):
             raise RuntimeError("Game resources are outdated. Update the builder and try again.")
     return base_res_bytes
 
@@ -613,7 +616,21 @@ def build_from_ipa(
     out_unsigned_apk: str,
     progress_cb=None,
     skip_startup_splash: bool = False,
+    text310: bool = False,
 ) -> str:
+    # Activity recreation can start another worker in the same interpreter.
+    with _build_lock:
+        msl = convert_shaders_gles3.msl2gles3
+        previous = msl.TMP_ES31
+        try:
+            msl.TMP_ES31 = text310 is True
+            return _build(ipa_path, runtime_zip_path, work_dir, out_unsigned_apk,
+                          progress_cb, skip_startup_splash)
+        finally:
+            msl.TMP_ES31 = previous
+
+
+def _build(ipa_path, runtime_zip_path, work_dir, out_unsigned_apk, progress_cb, skip_startup_splash):
     def report(frac: float, msg: str) -> None:
         if progress_cb is not None:
             try:
@@ -637,7 +654,9 @@ def build_from_ipa(
 
     with zipfile.ZipFile(runtime_zip_path, "r") as zrt:
         vda_template = zrt.read("vda_16003.assets")
-        base_res_bytes = _checked_base_resources(zrt.read("base_res.apk"))
+        text310 = convert_shaders_gles3.msl2gles3.TMP_ES31
+        base = "base_res_es31.apk" if text310 else "base_res.apk"
+        base_res_bytes = _checked_base_resources(zrt.read(base), text310)
 
         data_src = app_dir / "Data"
         raw_ab_src = data_src / "Raw" / "ab"

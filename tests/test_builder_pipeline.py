@@ -227,19 +227,26 @@ class BuilderPipelineTests(unittest.TestCase):
         status = ondev.self_check()
         self.assertTrue(status.startswith("ok UnityPy="), status)
 
-        def resources(version):
+        def resources(version, es=0x30000):
             data = ("org.gosrecomp.android\0org.gosrecomp.bootstrap.SaveActivity\0" +
-                    version + "\0").encode("utf-16le") + b"\x08\x00\x00\x10\x75\x00\x00\x00"
+                    version + "\0").encode("utf-16le") + b"\x08\x00\x00\x10\x76\x00\x00\x00"
+            data += b"\x08\x00\x00\x11" + struct.pack("<I", es)
             nested = io.BytesIO()
             with zipfile.ZipFile(nested, "w") as base:
                 base.writestr("AndroidManifest.xml", struct.pack("<II", 0x80003, len(data)+8) + data)
                 base.writestr("resources.arsc", b"table")
             return nested.getvalue()
 
-        for version in ("1.4.2-recompv1", "1.4.2-recompv15", "1.4.2-recompv16", "1.4.2-recompv170"):
+        for version in ("1.4.2-recompv1", "1.4.2-recompv15", "1.4.2-recompv16", "1.4.2-recompv17", "1.4.2-recompv180"):
             with self.assertRaises(RuntimeError):
                 ondev._checked_base_resources(resources(version))
-        current = resources("1.4.2-recompv17")
+        current = resources("1.4.2-recompv18")
+        upgraded = resources("1.4.2-recompv18", 0x30001)
+        self.assertEqual(ondev._checked_base_resources(upgraded, True), upgraded)
+        with self.assertRaises(RuntimeError):
+            ondev._checked_base_resources(upgraded)
+        with self.assertRaises(RuntimeError):
+            ondev._checked_base_resources(current, True)
         self.assertEqual(ondev._checked_base_resources(current), current)
 
         with tempfile.TemporaryDirectory() as td:

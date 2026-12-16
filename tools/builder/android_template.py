@@ -9,7 +9,7 @@ import zipfile
 from gos_builder import PUBLIC_PACKAGE, SUPPORTED_PROFILE, _build_base_resources
 
 
-def build_template(provider: Path, version_code: str, version_name: str) -> bytes:
+def build_template(provider: Path, version_code: str, version_name: str, text310=False) -> bytes:
     # Run the same density-generation path as Windows with the runtime's stock
     # image. Android replaces each PNG locally. An adaptive XML would mask them.
     with tempfile.TemporaryDirectory() as folder, zipfile.ZipFile(
@@ -21,7 +21,7 @@ def build_template(provider: Path, version_code: str, version_name: str) -> byte
         (icons / "AppIcon60x60@2x.png").write_bytes(runtime.read("res/mipmap-mdpi/app_icon.png"))
         apk = _build_base_resources(
             provider, runtime, tmp, PUBLIC_PACKAGE, SUPPORTED_PROFILE,
-            icons, version_code, version_name,
+            icons, version_code, version_name, text310,
         )
         with zipfile.ZipFile(apk) as compiled:
             verify_icons(compiled)
@@ -43,5 +43,6 @@ if __name__ == "__main__":
     parser.add_argument("version_code")
     parser.add_argument("version_name")
     parser.add_argument("output", type=Path)
+    parser.add_argument("--text-es31", action="store_true")
     args = parser.parse_args()
-    args.output.write_bytes(build_template(args.provider, args.version_code, args.version_name))
+    args.output.write_bytes(build_template(args.provider, args.version_code, args.version_name, args.text_es31))

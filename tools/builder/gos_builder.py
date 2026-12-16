@@ -483,6 +483,7 @@ def _build_base_resources(
     app_dir: Path,
     version_code: str,
     version_name: str,
+    text310: bool = False,
 ) -> Path:
     aapt2 = provider_dir / "tools" / "build-tools" / "aapt2.exe"
     android_jar = provider_dir / "tools" / "android-30" / "android.jar"
@@ -502,7 +503,7 @@ def _build_base_resources(
         },
     )
     ET.SubElement(root, "uses-sdk", {f"{{{ns}}}minSdkVersion": "26", f"{{{ns}}}targetSdkVersion": "30"})
-    ET.SubElement(root, "uses-feature", {f"{{{ns}}}glEsVersion": "0x00030000"})
+    ET.SubElement(root, "uses-feature", {f"{{{ns}}}glEsVersion": "0x00030001" if text310 else "0x00030000"})
     ET.SubElement(root, "uses-feature", {f"{{{ns}}}name": "android.hardware.touchscreen", f"{{{ns}}}required": "false"})
     ET.SubElement(root, "uses-feature", {f"{{{ns}}}name": "android.hardware.touchscreen.multitouch", f"{{{ns}}}required": "false"})
     ET.SubElement(root, "uses-feature", {f"{{{ns}}}name": "android.hardware.gamepad", f"{{{ns}}}required": "false"})
@@ -650,6 +651,8 @@ def _validate_request(req: dict) -> tuple[Path, Path]:
 
 def build_apk(req: dict, provider_dir: Path, progress_path: Path | None) -> Path:
     fw, out_dir = _validate_request(req)
+    # One provider process per build. Ignore inherited developer overrides.
+    msl2gles3.TMP_ES31 = req.get("text_es31") is True
     app_dir = Path(req["app_directory"]).resolve()
     runtime_zip = provider_dir / "runtime" / "android-runtime.zip"
     if not runtime_zip.is_file():
@@ -730,10 +733,11 @@ def build_apk(req: dict, provider_dir: Path, progress_path: Path | None) -> Path
             package_id=PUBLIC_PACKAGE,
             profile_id=SUPPORTED_PROFILE,
             app_dir=app_dir,
-            version_code="117",
+            version_code="118",
+            text310=msl2gles3.TMP_ES31,
             # Keep the donor identity stable and advance only the recomp release
             # digit for installable updates, for example v1 -> v2.
-            version_name="1.4.2-recompv17",
+            version_name="1.4.2-recompv18",
         )
 
         _write_progress(progress_path, 0.90, "Packaging self-contained Android APK…")
@@ -831,6 +835,7 @@ def main() -> int:
         "framework_sha256": req["framework_sha256"],
         "metadata_sha256": req["metadata_sha256"],
         "apk": apk_path.name,
+        "text_es31": msl2gles3.TMP_ES31,
         "sha256": _sha256_file(apk_path),
     }
     if req.get("skip_startup_splash"):

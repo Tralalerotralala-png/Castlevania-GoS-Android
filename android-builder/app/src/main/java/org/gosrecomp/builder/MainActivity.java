@@ -321,6 +321,8 @@ public class MainActivity extends Activity {
                 File signedApk = outputApkPath();
 
                 PyObject mod = Python.getInstance().getModule("gos_android_ondevice");
+                final boolean text310 = TextShaderProbe.supported();
+                Log.i(TAG, text310 ? "Text shaders ES 3.1" : "Text shaders ES 3.0");
                 ProgressCallback cb = (fraction, message) -> runOnUiThread(() -> {
                     progressBar.setProgress(Math.max(0, Math.min(1000, (int) Math.round(fraction * 1000.0))));
                     statusLabel.setText(message);
@@ -332,7 +334,7 @@ public class MainActivity extends Activity {
                         runtimeFile.getAbsolutePath(),
                         new File(getFilesDir(), "work").getAbsolutePath(),
                         unsignedApk.getAbsolutePath(),
-                        cb, skipStartupSplash
+                        cb, skipStartupSplash, text310
                 );
 
                 if (deleteDonorCopy) {
@@ -349,7 +351,8 @@ public class MainActivity extends Activity {
                 Log.i(TAG, "TEST_BUILD_DONE apk=" + signedApk.getAbsolutePath() + " bytes=" + signedApk.length());
                 runOnUiThread(() -> {
                     progressBar.setProgress(1000);
-                    statusLabel.setText("Ready! Built & signed GoSRecomp.apk. Tap Step 3 to install.");
+                    statusLabel.setText("GoSRecomp.apk signed. Text mode: ES " +
+                            (text310 ? "3.1" : "3.0") + ". Tap Step 3 to install.");
                 });
             } catch (Throwable t) {
                 Log.e(TAG, "TEST_BUILD_ERROR " + t.getMessage(), t);
@@ -398,8 +401,8 @@ public class MainActivity extends Activity {
     }
 
     private static boolean isCurrentGame(PackageInfo info) {
-        return info != null && GAME.equals(info.packageName) && info.versionCode == 117
-                && "1.4.2-recompv17".equals(info.versionName);
+        return info != null && GAME.equals(info.packageName) && info.versionCode == 118
+                && "1.4.2-recompv18".equals(info.versionName);
     }
 
     private void installBuiltApk() {
