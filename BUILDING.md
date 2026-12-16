@@ -107,7 +107,17 @@ Run the emulator checks in [the release runbook](docs/RELEASE_RUNBOOK.md) before
   The opening adds about 44 MiB to a default build. Lucy and the monologues
   stay in the indexed payload only.
 
-## Large APK packaging (Android builder)
+## Large APK packaging
+
+For Windows packages built after #31, use the Windows SDK Build Tools 35.0.0
+aligner. The v1.1.7 tool rejects a default 2,162,400,325-byte APK. After building
+the updated provider and its manifest, run the command below with a new destination.
+Package the resulting directory as `providers/`. Check the default build with
+both skips off, since the smaller replacement clips can hide this failure.
+
+```powershell
+python installer/tools/stage_zipalign.py $sourceProviders "$sdk/build-tools/35.0.0" $newProviders
+```
 
 [Issue #4](../../issues/4): `LargeZipFile: Central directory offset would require ZIP64 extensions` occurs while the builder finalizes the unsigned game APK, before signing or installation. CPython 3.12 switches to ZIP64 above 2,147,483,647 bytes. Keep `allowZip64=False`: Android APK signature verification rejects ZIP64 APKs. The classic-ZIP writer cutoff is raised in the current source while retaining classic ZIP records; final offsets still have to fit after alignment and signing.
 

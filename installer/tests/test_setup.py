@@ -194,6 +194,31 @@ class SetupTests(unittest.TestCase):
         with patch("gos_setup.controller.shutil.disk_usage", return_value=shutil._ntuple_diskusage(10**12, 0, 10**12)):
             return self.controller.build(self.image, self.root / "outputs", self.provider_file, **options)
 
+    def test_large_apk_aligner_stages_only_verified_tools_in_a_new_provider(self):
+        with patch.object(sys, "path", [str(Path(__file__).resolve().parents[1] / "tools"), *sys.path]):
+            import stage_zipalign
+        sdk = self.root / "sdk"
+        sdk.mkdir()
+        output = self.root / "next"
+        original = self.provider_file.read_bytes()
+        for name in stage_zipalign.FILES:
+            (sdk / name).write_bytes(name.encode())
+        with self.assertRaises(ValueError):
+            stage_zipalign.stage(self.provider_file.parent, sdk, output)
+        self.assertFalse(output.exists())
+        pins = {name: sha256_file(sdk / name) for name in stage_zipalign.FILES}
+        with patch.object(stage_zipalign, "FILES", pins):
+            stage_zipalign.stage(self.provider_file.parent, sdk, output)
+            with self.assertRaises(FileExistsError):
+                stage_zipalign.stage(self.provider_file.parent, sdk, output)
+        provider = load_provider(output / "default.json")
+        self.assertEqual(provider.tool("zipalign").read_bytes(), b"zipalign.exe")
+        self.assertEqual(provider.tool("aapt2").name, "tool.exe")
+        self.assertEqual(self.provider_file.read_bytes(), original)
+        provider.tool("zipalign").with_name("libwinpthread-1.dll").write_bytes(b"changed")
+        with self.assertRaises(SetupError):
+            provider.verify()
+
     def test_splash_opt_in_is_explicit_and_never_sticky(self):
         self.build(skip_startup_splash=True)
         self.assertIs(self.runner.last_request["skip_startup_splash"], True)
