@@ -5,6 +5,63 @@ produces the Android ARM64 bridge, bootstrap importer, installer and clean-room
 diagnostic tools. It does not contain the original game payload, donor archive,
 translated game objects, signing keys or private Unity distribution.
 
+## Black-box text [#23](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/23#issuecomment-7727484453) — candidate, F7 unverified
+
+Compare against v1.1.6 (`f1ebd7f`). For a **single verified target** only, pass its actual Unity
+`GL_VERSION` string in `GOS_TMP_VERIFIED_GL_VERSION` before the builder imports Python modules.
+This is a developer override, with no automatic detection. Leave it unset for general builds.
+Only OpenGL ES 3.1/3.2 enables literal sampler locations and GLSL ES 3.10 in both stages of
+TextMeshPro and TextMeshPro Fixed Distance Field. Unknown targets, ES 3.0 and Mobile stay
+on GLSL ES 3.00. Both bundle caches include this choice. Core assets are reconverted.
+
+Both builders use `build_gles3_bindings` then `msl2gles3.emit_pair_gles3`. Windows can
+bundle Rust body rewriting and table writing. Android uses the mirrored Python fallback
+without those extensions. The final declarations come from Python in either case.
+After a single-member ZIP round trip of `assets/bin/Data/globalgamemanagers.assets`,
+the full variant retained `_MainTex`, `_FaceTex`, `_OutlineTex` at units 0/1/2. Fixed
+can use 1 for either face or outline, depending on the variant. Mobile uses only atlas 0.
+The probe queries each location, sets the unit with `glUniform1i`, reads it back and
+samples distinct colors. Unity's player binding code is unavailable here. High locations
+alone do not prove a unit error. No particular F7 draw or full APK was verified.
+
+Repeat from the builder environment with glslang on PATH. Set `$ipa` to the local original
+IPA, `$scratch` to an empty temporary directory and `$targetGL` to the verified version
+(synthetic profile string `OpenGL ES 3.2` for offline testing only).
+
+```powershell
+$env:PORTKIT_REQUIRE_GLSLANG='1'
+python -m unittest discover -s tests -p test_builder_pipeline.py
+python -m unittest discover -s tests -p test_shader_glslang.py
+python tests/tmp_sampler_fixture.py android $scratch
+$env:RUST_ANYTHING_MODE='old'
+foreach ($gl in 'OpenGL ES 3.0', $targetGL) {
+    $env:GOS_TMP_VERIFIED_GL_VERSION=$gl
+    python tests/trace_tmp_asset.py windows $ipa
+    python tests/trace_tmp_asset.py android $ipa
+}
+# With both native Python extensions on PYTHONPATH
+$env:RUST_ANYTHING_MODE='new'
+python -c "import gles3_rewrite_rs, shader_blob_rs, sys, runpy; sys.path.insert(0,'tests'); runpy.run_path('tests/trace_tmp_asset.py')" windows $ipa
+Remove-Item Env:GOS_TMP_VERIFIED_GL_VERSION, Env:RUST_ANYTHING_MODE, Env:PORTKIT_REQUIRE_GLSLANG
+# With Android NDK clang on PATH
+clang --target=aarch64-linux-android26 tests/tmp_sampler_probe.c -o "$scratch/probe" -lEGL -lGLESv3
+```
+
+- Compiler: 17 builder and 2 shader tests passed, including cold/warm switching with a fixed fingerprint.
+  glslang linked 100 distinct pairs from 136 entries per trace. Windows and Android tables
+  matched in both modes. Windows Rust matched the Python candidate. Mobile stayed byte-identical.
+- Host: ANGLE ES 3.0 sampled units 0/1/2 at locations 52/53/54 (white), Mobile red.
+  Forcing 3.10 failed as expected. No running emulator tested.
+- Phone: in a temporary wireless ADB directory run `./probe legacy.vert legacy.frag legacy`,
+  `./probe candidate.vert candidate.frag candidate` and `./probe mobile.vert mobile.frag mobile`
+  using only synthetic files. POCO X7 Mali-G720 ES 3.2 returned locations 0/2/1 then 0/1/2,
+  units 0/1/2 both times, white/white/red and zero GL errors.
+
+**F7 before/after** — use isolated test installs, identical disposable progress, language,
+settings, driver and scene. Record Unity GL version and invalid-unit errors for both runs.
+Check tutorial black boxes, an already readable label, stage banner, combo and victory text,
+then quit and reload the disposable save. A baseline without the symptom is inconclusive.
+
 ## v1.1.5 startup and installation checks
 
 Both builders target `1.4.2-recompv17` (117). The importer change is `12d6627`, the emulator startup change is `61e99a6`, and `3626b47` includes the complete launcher in CI and the local checkpoint compiler. The v17 game needs to be rebuilt and installed for launcher fixes to take effect. Keep the installed signing key and back up saves first.

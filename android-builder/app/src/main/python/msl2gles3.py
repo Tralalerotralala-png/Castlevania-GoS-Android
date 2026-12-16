@@ -1,4 +1,4 @@
-"""Translate Unity HLSLcc Metal (MSL) vertex/fragment subprograms to GLSL ES 3.00 (#version 300 es)."""
+"""Translate Unity HLSLcc Metal (MSL) stages to GLSL ES, defaulting to 3.00."""
 from __future__ import annotations
 import re
 from contextvars import ContextVar
@@ -137,25 +137,43 @@ def _emit_struct_defs(prog: msl2hlsl.MslProgram):
     return out
 
 
+# Developer-only target contract. Never infer the game context from the build host,
+# ABI or Android version. Freeze the choice before the builder starts its workers.
+TMP_ES31 = bool(re.fullmatch(
+    r"OpenGL ES 3\.[12](?: [^\r\n]+)?",
+    os.environ.get("GOS_TMP_VERIFIED_GL_VERSION", ""),
+))
+
+
 def emit_pair_gles3(vs: msl2hlsl.MslProgram, fs: msl2hlsl.MslProgram, tex_unit_map: dict[str, int], shader_name: str = ""):
-    """Emit combined '#ifdef VERTEX ... #endif\n#ifdef FRAGMENT ... #endif' GLSL ES 3.00 source
+    """Emit combined '#ifdef VERTEX ... #endif\n#ifdef FRAGMENT ... #endif' GLSL ES source
     plus unified uniform/texture metadata for Unity's GLES3 subprogram blob.
     """
     varyings = msl2hlsl.union_varyings([vs, fs])
 
     v_cbs, v_unis, v_texs, v_tkinds, v_in, v_sys = _extract_stage_uniforms_and_textures(vs)
     f_cbs, f_unis, f_texs, f_tkinds, f_in, f_sys = _extract_stage_uniforms_and_textures(fs)
+    explicit = TMP_ES31 and shader_name in (
+        "TextMeshPro/Distance Field", "TextMeshPro Fixed/Distance Field"
+    ) and "_MainTex" in tex_unit_map
+    version = "#version 310 es" if explicit else "#version 300 es"
+
+    def sampler(name, kind):
+        # Location and unit are distinct. Reserve a small handle equal to the
+        # existing serialized index, without changing the unit or relying on Unity macros.
+        unit = tex_unit_map[name]
+        prefix = f"layout(location = {unit})" if explicit else f"UNITY_LOCATION({unit})"
+        return f"{prefix} uniform {TEXTURE_GLSL[kind]} {name};"
 
     # ---- VERTEX STAGE ----
     v_body = _rewrite_body_to_glsl(vs.body, v_cbs, v_tkinds, "_pack_vs")
     v_body = _unflip_metal_y_in_vertex(v_body, shader_name)
-    v_lines = ["#ifdef VERTEX", "#version 300 es", "precision highp float;", "precision highp int;", _select_helpers(v_body)]
+    v_lines = ["#ifdef VERTEX", version, "precision highp float;", "precision highp int;", _select_helpers(v_body)]
     for name, base, n, arr in v_unis:
         a = f"[{arr}]" if arr else ""
         v_lines.append(f"uniform {glsl_type(base, n)} {name}{a};")
     for name, kind, _ in v_texs:
-        unit = tex_unit_map[name]
-        v_lines.append(f"UNITY_LOCATION({unit}) uniform {TEXTURE_GLSL[kind]} {name};")
+        v_lines.append(sampler(name, kind))
     v_lines.extend(vs.globals)
     v_lines.extend(_emit_struct_defs(vs))
 
@@ -210,13 +228,12 @@ def emit_pair_gles3(vs: msl2hlsl.MslProgram, fs: msl2hlsl.MslProgram, tex_unit_m
 
     # ---- FRAGMENT STAGE ----
     f_body = _rewrite_body_to_glsl(fs.body, f_cbs, f_tkinds, "_pack_fs")
-    f_lines = ["#ifdef FRAGMENT", "#version 300 es", "precision highp float;", "precision highp int;", _select_helpers(f_body + "\n_sanitize_out(")]
+    f_lines = ["#ifdef FRAGMENT", version, "precision highp float;", "precision highp int;", _select_helpers(f_body + "\n_sanitize_out(")]
     for name, base, n, arr in f_unis:
         a = f"[{arr}]" if arr else ""
         f_lines.append(f"uniform {glsl_type(base, n)} {name}{a};")
     for name, kind, _ in f_texs:
-        unit = tex_unit_map[name]
-        f_lines.append(f"UNITY_LOCATION({unit}) uniform {TEXTURE_GLSL[kind]} {name};")
+        f_lines.append(sampler(name, kind))
     f_lines.extend(fs.globals)
     f_lines.extend(_emit_struct_defs(fs))
 

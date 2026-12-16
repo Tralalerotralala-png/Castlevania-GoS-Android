@@ -5,6 +5,7 @@ import importlib.util
 import io
 from pathlib import Path
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -25,6 +26,17 @@ def _load_module(name: str, path: Path):
 
 
 class BuilderPipelineTests(unittest.TestCase):
+    def test_tmp_sampler_serialization_and_cold_warm_cache_parity(self):
+        outputs = []
+        for target in ("windows", "android"):
+            result = subprocess.run(
+                [sys.executable, str(REPO / "tests/tmp_sampler_fixture.py"), target],
+                cwd=REPO, capture_output=True, text=True, timeout=60)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            outputs.append(result.stdout.strip().splitlines()[-2:])
+        self.assertEqual(len(outputs[0]), 2)
+        self.assertEqual(*outputs)
+
     def test_player_component_keeps_original_launch_name(self):
         from unittest.mock import patch
         from xml.etree import ElementTree as ET

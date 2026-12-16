@@ -350,7 +350,8 @@ def _convert_ab_single_pass(raw: bytes) -> bytes:
 
 def _process_ab_cached(src: Path, dst: Path, rel_key: str, ab_cas: Path, script_fp: str) -> None:
     src_sha = _sha256_file(src)
-    cas_key = hashlib.sha256(f"{rel_key}|{src_sha}|{script_fp}|vflip=0".encode("utf-8")).hexdigest()
+    tmp_version = 310 if convert_shaders_gles3.msl2gles3.TMP_ES31 else 300
+    cas_key = hashlib.sha256(f"{rel_key}|{src_sha}|{script_fp}|vflip=0|tmp={tmp_version}".encode("utf-8")).hexdigest()
     cas_file = ab_cas / f"{cas_key}.bin"
     cas_meta = ab_cas / f"{cas_key}.sha256"
     if cas_file.is_file() and cas_meta.is_file():
