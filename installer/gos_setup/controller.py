@@ -173,8 +173,33 @@ class SetupController:
             raise SetupError("The local setup receipt identity is damaged.")
         return value
 
+    def _text_es31(self, provider, device_id):
+        """Run the Android builder's offscreen compile/link probe on one chosen target."""
+        if not device_id or not re.fullmatch(r"[A-Za-z0-9_.:\-]+", device_id):
+            return False
+        remote = "/data/local/tmp/gos-text-" + uuid.uuid4().hex + ".jar"
+        try:
+            if not any(d["device_id"] == device_id and d["status"] == "device"
+                       for d in self._devices(provider)):
+                return False
+            def adb(*args):
+                return self._runner.run([str(provider.tool("adb")), "-s", device_id, *args],
+                                        cwd=provider.root, label="Text shader check", timeout=20)
+            probe = str(provider.tool("text_probe"))
+            try:
+                adb("push", probe, remote)
+                adb("shell", "chmod", "444", remote)
+                output = adb("shell", "CLASSPATH=" + remote, "app_process", "/",
+                             "org.gosrecomp.builder.TextShaderProbe")
+                return output.strip().splitlines()[-1:] == ["GOS_TEXT_310"]
+            finally:
+                adb("shell", "rm", "-f", remote)
+        except SetupError:
+            self._check_cancelled()
+            return False
+
     def build(self, path: Path, output_directory: Path, provider_path: Path | None = None,
-              *, skip_startup_splash: bool = False) -> dict:
+              *, skip_startup_splash: bool = False, device_id: str | None = None) -> dict:
         from .provider import splash_options
         options = splash_options(skip_startup_splash)
         with self._busy():
@@ -218,9 +243,12 @@ class SetupController:
                                "package_id": provider.package_id, "target_abi": "arm64-v8a",
                                "output_kind": "game-self-contained-unsigned"}
                     request.update(options)
+                    provider.verify()
+                    text_es31 = self._text_es31(provider, device_id)
+                    if text_es31:
+                        request["text_es31"] = True
                     request_file, result_file = job / "request.json", job / "result.json"
                     write_json(request_file, request)
-                    provider.verify()
                     self._emit("Building the Android game locally…", "build", 0.30)
                     progress_file = job / "progress.json"
                     last_progress: tuple[float, str] | None = None
@@ -248,6 +276,8 @@ class SetupController:
                     if not result_file.is_file():
                         raise SetupError("The build provider did not return a completed result.")
                     result = strict_json(reject_links(result_file))
+                    if result.get("text_es31", False) is not text_es31:
+                        raise SetupError("The builder returned a different text mode. Update the builder.")
                     unsigned = validate_provider_result(result, request_id=request_id,
                                                         donor=donor, output=build_output, package_id=provider.package_id)
                     self._emit("Checking the complete game payload…", "audit", 0.60)
@@ -288,6 +318,7 @@ class SetupController:
                     self._check_cancelled()
                     apk_sha = sha256_file(signed, cancelled=self._cancel)
                     receipt = {"schema": 1, "status": "built", "request_id": request_id,
+                               "text_es31": text_es31,
                                "apk": "GoSRecomp.apk", "sha256": apk_sha, "apk_bytes": signed.stat().st_size,
                                "certificate_sha256": certificate, **manifest, "profile_id": donor.profile_id,
                                "donor_archive_sha256": donor.archive_sha256,
@@ -317,6 +348,7 @@ class SetupController:
                         raise
                 self._emit("APK built and verified. Installation is a separate action.", "complete", 1.0)
                 return {"status": "built", "apk_path": str(final_dir / "GoSRecomp.apk"), "sha256": apk_sha,
+                        "text_es31": text_es31,
                         "receipt_path": str(final_dir / "build-receipt.json"), "device_tested": False}
 
     def _install_provider(self) -> BuildProvider:
@@ -375,6 +407,8 @@ class SetupController:
                 if not any(d["device_id"] == device_id and d["status"] == "device" for d in self._devices(provider)):
                     raise SetupError("The selected device is unavailable or not authorized. Check the phone's USB authorization prompt.")
                 apk = contained_file(receipt_path.parent, receipt.get("apk"))
+                if receipt.get("text_es31") and not self._text_es31(provider, device_id):
+                    raise SetupError("This phone could not run the ES 3.1 text test. Rebuild without a selected phone for ES 3.0.")
                 if sha256_file(apk) != hash_string(receipt.get("sha256")):
                     raise SetupError("The APK changed after it was built. Installation was stopped.")
                 manifest = self._verify_signed(apk, provider, receipt["certificate_sha256"],

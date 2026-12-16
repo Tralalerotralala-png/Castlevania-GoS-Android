@@ -26,6 +26,23 @@ def _load_module(name: str, path: Path):
 
 
 class BuilderPipelineTests(unittest.TestCase):
+    def test_android_per_build_text_mode_never_leaks(self):
+        from unittest.mock import patch
+        sys.path.insert(0, str(ANDROID_PY))
+        try:
+            builder = _load_module("text_target", ANDROID_PY / "gos_android_ondevice.py")
+            msl = builder.convert_shaders_gles3.msl2gles3
+            previous = msl.TMP_ES31
+            with patch.object(builder, "_build", side_effect=lambda *args: msl.TMP_ES31):
+                for value in (True, False, None, "true", 1, True):
+                    self.assertIs(builder.build_from_ipa("", "", "", "", text310=value), value is True)
+                    self.assertIs(msl.TMP_ES31, previous)
+            with patch.object(builder, "_build", side_effect=RuntimeError), self.assertRaises(RuntimeError):
+                builder.build_from_ipa("", "", "", "", text310=not previous)
+            self.assertIs(msl.TMP_ES31, previous)
+        finally:
+            sys.path.remove(str(ANDROID_PY))
+
     def test_tmp_sampler_serialization_and_cold_warm_cache_parity(self):
         outputs = []
         for target in ("windows", "android"):

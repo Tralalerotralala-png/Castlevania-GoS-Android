@@ -276,7 +276,7 @@ class SetupWindow:
         hdr_row.pack(fill="x", pady=(0, 8))
         tk.Label(
             hdr_row,
-            text="◆ OPTIONAL · INSTALL TO ANDROID DEVICE",
+            text="◆ OPTIONAL · SELECT A PHONE BEFORE BUILDING TO TEST ES 3.1 TEXT",
             bg=PANEL,
             fg=GOLD_BRIGHT,
             font=("Consolas", 9, "bold"),
@@ -704,8 +704,10 @@ class SetupWindow:
         image, output, provider = self.state.image, self.state.output, self.state.provider
         if image is not None and output is not None:
             skip = self.skip_splash.get()
+            index = self.device_combo.current()
+            target = self._device_options[index]["device_id"] if 0 <= index < len(self._device_options) else None
             self._start("build", lambda: self.controller.build(
-                image, output, provider_path=provider, skip_startup_splash=skip))
+                image, output, provider_path=provider, skip_startup_splash=skip, device_id=target))
 
     def refresh_devices(self) -> None:
         self._start("devices", self.controller.devices)
@@ -789,7 +791,8 @@ class SetupWindow:
                         )
                     elif operation == "build":
                         self._set_status(
-                            "APK created and verified. Saved to " + str(result["apk_path"]) + ". Install it on your chosen device below.",
+                            "APK verified (text mode ES " + ("3.1" if result.get("text_es31") else "3.0") +
+                            "). Saved to " + str(result["apk_path"]) + ".",
                             kind="ok",
                         )
                     elif operation == "install":
@@ -825,7 +828,7 @@ class SetupWindow:
         self.device_combo.configure(values=labels)
         self.device_var.set("Choose a device" if labels else "No device found")
         self._set_status(
-            "Choose the target device before installing."
+            "Select a phone before building to check its graphics support. No selection uses ES 3.0."
             if labels
             else "No device found. Connect a phone, enable USB debugging, and approve its connection."
         )
