@@ -2,18 +2,25 @@
 from collections import Counter
 from hashlib import sha256
 import importlib
+import importlib.util
 import os
 from pathlib import Path
 import sys
 import tempfile
 from unittest.mock import patch
 
-import UnityPy  # Load before the Android builder substitutes optional dependencies.
-
 root = Path(__file__).resolve().parents[1]
 if not __debug__ or sys.argv[1:2] not in (["android"], ["windows"]):
     raise SystemExit("Use python tests/tmp_sampler_fixture.py android|windows [existing-output-dir]")
 android = sys.argv[1] == "android"
+if not android and importlib.util.find_spec("UnityPy") is None:
+    # The minimal CI environment has the project's bundled UnityPy. The
+    # serializer doesn't call the optional native audio or image codecs.
+    from types import ModuleType
+    sys.path.append(str(root / "android-builder/app/src/main/python"))
+    for name in ("etcpak", "texture2ddecoder", "astc_encoder", "fmod_toolkit",
+                 "brotli", "PIL", "PIL.Image", "UnityPy.UnityPyBoost"):
+        sys.modules.setdefault(name, ModuleType(name))
 folder = root / ("android-builder/app/src/main/python" if android else "tools/builder")
 sys.path.insert(0, str(folder))
 builder = importlib.import_module("gos_android_ondevice" if android else "gos_builder")
