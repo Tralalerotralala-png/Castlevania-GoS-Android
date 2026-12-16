@@ -1,4 +1,11 @@
-# Castlevania: Grimoire of Souls (Android ARM64) — v1.1.6 Release Notes
+# Castlevania: Grimoire of Souls (Android ARM64) release notes
+
+## v1.1.7 - Improved text on supported phones
+
+- Both builders test a new way to display outlined text that can appear as black boxes. This affects stage banners, hit counters and other labels. The [F7 tutorial report](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/23) still needs a retest.
+- Android checks your phone automatically. In Windows, connect your phone and choose **Refresh** and your phone before **Prepare Android APK**. If the check fails or you build without a phone, the game keeps its OpenGL ES 3.0 settings.
+- Switching modes now refreshes the affected files. The builder shows the mode it used when the build finishes.
+- Rebuild and install `1.4.2-recompv18` with the same builder and signing key as before. Back up saves before updating. Updating the builder alone leaves your game unchanged.
 
 ## What's new in `v1.1.6`
 

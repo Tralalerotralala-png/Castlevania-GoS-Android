@@ -7,9 +7,12 @@ translated game objects, signing keys or private Unity distribution.
 
 ## Black-box text [#23](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/23#issuecomment-7727484453) — candidate, F7 unverified
 
-Compare against v1.1.6 (`f1ebd7f`). For a **single verified target** only, pass its actual Unity
-`GL_VERSION` string in `GOS_TMP_VERIFIED_GL_VERSION` before the builder imports Python modules.
-This is a developer override, with no automatic detection. Leave it unset for general builds.
+Both v1.1.7 builders generate `org.gosrecomp.android` version 118 (`1.4.2-recompv18`).
+Android runs TextShaderProbe on a worker. Windows runs the same compiled probe through
+ADB on the selected target and checks it again before installing an enhanced build.
+The probe compiles and links a small sampler program and checks locations and unit readback.
+A missing target or unsuccessful probe selects the baseline. The environment override below
+is only for offline shader tests. Production builds use the probe result.
 Only OpenGL ES 3.1/3.2 enables literal sampler locations and GLSL ES 3.10 in both stages of
 TextMeshPro and TextMeshPro Fixed Distance Field. Unknown targets, ES 3.0 and Mobile stay
 on GLSL ES 3.00. Both bundle caches include this choice. Core assets are reconverted.
@@ -22,7 +25,7 @@ the full variant retained `_MainTex`, `_FaceTex`, `_OutlineTex` at units 0/1/2. 
 can use 1 for either face or outline, depending on the variant. Mobile uses only atlas 0.
 The probe queries each location, sets the unit with `glUniform1i`, reads it back and
 samples distinct colors. Unity's player binding code is unavailable here. High locations
-alone do not prove a unit error. No particular F7 draw or full APK was verified.
+alone do not prove a unit error. On a POCO X7 a separate v18 test APK showed a readable Crystal Drop banner, combo counter and enemy names. The F7 tutorial still needs testing.
 
 Repeat from the builder environment with glslang on PATH. Set `$ipa` to the local original
 IPA, `$scratch` to an empty temporary directory and `$targetGL` to the verified version

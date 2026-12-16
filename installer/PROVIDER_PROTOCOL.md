@@ -1,11 +1,13 @@
 # Local build provider protocol v1
 
-The example below shows the protocol shape. Reuse these request, result and audit guarantees for the [iOS 1.4.2 target](../BUILDING.md#active-work-restore-141-behavior-in-142), with independently verified profile pins.
+See [BUILDING.md](../BUILDING.md) for the iOS 1.4.2 shader profiles. The packaged Windows builder includes a provider. Source-only preview packages require one separately.
 
-This contract is implemented, but no complete original-image build provider is
-included in the preview. Do not change a private APK repackager's label to make
-it pass the contract. A provider is trusted executable code, selected separately
-from the game image; a checksum alone does not establish publisher trust.
+From v1.1.7, the optional `text_probe` tool must be in the checksum inventory.
+Windows runs it only on a selected, authorized device. A successful check sets
+`text_es31: true` in the request, result and authenticated receipt. Missing or false
+selects the ES 3.0 baseline. A mismatched result stops the build. Installation of
+an enhanced APK requires a second successful check on the selected device.
+No device ID is written to the request or receipt.
 
 ## Provider manifest
 

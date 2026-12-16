@@ -24,6 +24,10 @@ This runbook documents the incremental patch paths and **blocking** pre-release 
 
 Never upload or publish any release asset until **every check below passes on the final packaged artifact**.
 
+### Shared graphics probe
+
+Compile `android-builder/app/src/main/java/org/gosrecomp/builder/TextShaderProbe.java` with javac targeting Java 8 and the Android SDK. Use D8 with `--min-api 26` to package the class in `tools/text-probe.jar` under the Windows provider. Pin its digest in the files inventory and set the provider tool `text_probe` to this path. Verify a build without a connected phone emits ES 3.0. Select a capable phone before building to exercise the ES 3.1 path. Test both ZIP entry points and core shader tables. Never ship a private test package, signer or user data.
+
 ### Gate A — Windows Builder Archive (`GoSRecomp-Android-<ver>-Windows-x64.zip`)
 
 Run these checks against a **clean temporary extraction directory** created directly from the final `.zip` (never against the staging directory):
@@ -45,7 +49,7 @@ Run these checks against a **clean temporary extraction directory** created dire
 Run these checks against the **final signed APK**:
 
 1. **APK signature & packaging checks:**
-   - Generate the Android template with `python tools/builder/android_template.py <providers> 117 1.4.2-recompv17 base_res.apk` for this version. Use a desktop provider with no donor files. Put the result at the root of the Android runtime ZIP. Compare its compiled manifest and resource table with the Windows game APK. The phone replaces all five launcher PNGs during conversion. An adaptive XML icon would override them on Android 8 and later.
+   - Generate the Android template with `python tools/builder/android_template.py <providers> 118 1.4.2-recompv18 base_res.apk` for this version. Use a desktop provider with no donor files. Repeat with `base_res_es31.apk --text-es31`. Put both outputs at the root of the Android runtime ZIP. Verify GLES requirements 0x30000 and 0x30001 respectively. Compare its compiled manifest and resource table with the Windows game APK. The phone replaces all five launcher PNGs during conversion. An adaptive XML icon would override them on Android 8 and later.
    - Open the packaged `assets/runtime/android-runtime.zip` and verify that its `base_res.apk` contains a compiled `AndroidManifest.xml` and `resources.arsc`. Check the game version in that manifest before running the full donor conversion.
    - Use a local, fully downloaded copy of the donor for timed testing. Finish file transfers and other builds before timing launch.
    - `apksigner verify --print-certs <apk>` exits `0` (`CN=GoSRecomp Builder`).
