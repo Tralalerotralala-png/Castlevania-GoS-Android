@@ -734,11 +734,11 @@ def build_apk(req: dict, provider_dir: Path, progress_path: Path | None) -> Path
             package_id=PUBLIC_PACKAGE,
             profile_id=SUPPORTED_PROFILE,
             app_dir=app_dir,
-            version_code="119",
+            version_code="120",
             text310=msl2gles3.TMP_ES31,
             # Keep the donor identity stable and advance only the recomp release
             # digit for installable updates, for example v1 -> v2.
-            version_name="1.4.2-recompv19",
+            version_name="1.4.2-recompv20",
         )
 
         _write_progress(progress_path, 0.90, "Packaging self-contained Android APK…")

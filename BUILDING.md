@@ -5,6 +5,12 @@ produces the Android ARM64 bridge, bootstrap importer, installer and clean-room
 diagnostic tools. It does not contain the original game payload, donor archive,
 translated game objects, signing keys or private Unity distribution.
 
+## v1.1.9 builder handoff
+
+PR #34 changes both skip options. Builder code 119 produces game version
+`1.4.2-recompv20` (120). Generate both resource templates with these game values.
+Keep the v1.1.8 Windows aligner. See #33 for device feedback.
+
 ## v1.1.8 builder handoff
 
 Based on PR #32 (`10d2ea9`). Both builders must display 1.1.8. The Android builder

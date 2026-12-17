@@ -410,8 +410,8 @@ public class MainActivity extends Activity {
     }
 
     private static boolean isCurrentGame(PackageInfo info) {
-        return info != null && GAME.equals(info.packageName) && info.versionCode == 119
-                && "1.4.2-recompv19".equals(info.versionName);
+        return info != null && GAME.equals(info.packageName) && info.versionCode == 120
+                && "1.4.2-recompv20".equals(info.versionName);
     }
 
     private void installBuiltApk() {

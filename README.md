@@ -28,7 +28,7 @@ This project brings the complete, self-contained **iOS 1.4.2** edition natively 
 
 ### Generated APK release identity
 
-Builder 1.1.8 creates game version `1.4.2-recompv19`. Rebuild and install the game to get the changes. Your iOS 1.4.2 file stays on your device.
+Builder 1.1.9 creates game version `1.4.2-recompv20`. Rebuild and install the game to get the changes. Your iOS 1.4.2 file stays on your device.
 
 If the opening movie fails to play, select **Skip opening video** before rebuilding. **Skip Apple Arcade startup splash** controls the Apple logos separately. Both options leave story movies intact.
 
@@ -41,7 +41,7 @@ If the opening movie fails to play, select **Skip opening video** before rebuild
 ### Steps
 1. **Download the Windows setup & builder package:**
    - Open the [**Releases**](../../releases) page on GitHub.
-   - Download **`GoSRecomp-Android-v1.1.8-Windows-x64.zip`** (do **not** download "Source code" unless you are a developer building from source).
+   - Download **`GoSRecomp-Android-v1.1.9-Windows-x64.zip`** (do **not** download "Source code" unless you are a developer building from source).
    - Right-click the `.zip` file -> **Extract All...** into a new, empty folder on your PC (for example, `C:\GoSSetup`). Keep `GoSSetup.exe` and the `providers` folder together in that extracted folder.
 2. **Open `GoSSetup.exe`:**
    - Double-click **`GoSSetup.exe`** inside that extracted folder.
@@ -62,7 +62,7 @@ If the opening movie fails to play, select **Skip opening video** before rebuild
 
 > **Android builder download:** Download the latest builder from the [Releases](../../releases) page.
 
-1. Download **`GoSBuilder-Android-v1.1.8-arm64.apk`** from the [**Releases**](../../releases) page directly on your phone (Android 8.0+ ARM64, ~5 GB free space recommended during conversion) and install it.
+1. Download **`GoSBuilder-Android-v1.1.9-arm64.apk`** from the [**Releases**](../../releases) page directly on your phone (Android 8.0+ ARM64, ~5 GB free space recommended during conversion) and install it.
 2. Open **GoSRecomp Builder**, tap **1. Select iOS 1.4.2 .ipa**, and pick your unmodified **iOS 1.4.2** `.ipa` file.
 3. Tap **2. Build GoSRecomp.apk**. The builder checks your phone automatically, chooses the supported text mode and signs the APK locally.
 4. Tap **3. Install GoSRecomp.apk** when finished (allow "Install unknown apps" for GoSRecomp Builder if prompted).

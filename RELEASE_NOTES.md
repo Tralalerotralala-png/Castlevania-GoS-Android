@@ -1,5 +1,11 @@
 # Castlevania: Grimoire of Souls (Android ARM64) release notes
 
+## v1.1.9 - Startup video skip compatibility
+
+Both skip options now use a half-second blank video with silent audio to address
+playback errors on some devices. Original videos are unchanged when both switches
+are off. Rebuild the game to get `1.4.2-recompv20`. Device confirmation is pending.
+
 ## v1.1.8 - Opening video playback and optional skip
 
 - Both builders now put the opening movie in both locations the game can use at startup.
