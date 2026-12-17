@@ -131,7 +131,7 @@ class BuilderPipelineTests(unittest.TestCase):
         with patch.object(sys, "path", [str(ANDROID_PY), *sys.path]):
             windows = _load_module("windows_movies", WIN_BUILDER)
             android = _load_module("android_movies", ANDROID_PY / "gos_android_ondevice.py")
-            from startup_movie import BLACK_FRAME
+            from startup_movie import SKIP_CLIP
         for builder in (windows, android):
             with self.subTest(builder=builder.__name__), tempfile.TemporaryDirectory() as d:
                 root = Path(d)
@@ -160,7 +160,7 @@ class BuilderPipelineTests(unittest.TestCase):
                         for name in originals:
                             replace = ((args and args[0] and name in logos) or
                                        (len(args) == 2 and args[1] and name == "Opening.mp4"))
-                            expected = BLACK_FRAME if replace else name.encode()
+                            expected = SKIP_CLIP if replace else name.encode()
                             self.assertIn(f"{hashlib.sha256(expected).hexdigest()}\t{len(expected)}\tMovie/{name}", rows)
                             direct = name.startswith("AppleLogo/") or name == "Opening.mp4"
                             self.assertEqual(apk.namelist().count("assets/Movie/" + name), int(direct))
@@ -212,30 +212,39 @@ class BuilderPipelineTests(unittest.TestCase):
             self.assertNotIn("skip_startup_splash", receipt)
 
     def test_synthetic_clip_structure(self):
-        clip = _load_module("clip_helper", ANDROID_PY / "startup_movie.py").BLACK_FRAME
+        clip = _load_module("clip_helper", ANDROID_PY / "startup_movie.py").SKIP_CLIP
 
-        def boxes(data):
-            result = {}
+        def members(data):
             while data:
                 size, kind = struct.unpack_from(">I4s", data)
                 self.assertTrue(8 <= size <= len(data))
-                result[kind] = data[8:size]
+                yield kind, data[8:size]
                 data = data[size:]
-            return result
+
+        def boxes(data):
+            return dict(members(data))
 
         self.assertTrue(1024 <= len(clip) <= 4096)
         top = boxes(clip)
         self.assertTrue(top[b"mdat"])
         self.assertEqual(top[b"ftyp"][:4], b"isom")
-        track = boxes(boxes(top[b"moov"])[b"trak"])
-        media = boxes(track[b"mdia"])
+        self.assertLess(list(top).index(b"moov"), list(top).index(b"mdat"))
+        tracks = [boxes(boxes(track)[b"mdia"]) for kind, track in members(top[b"moov"])
+                  if kind == b"trak"]
+        self.assertCountEqual([t[b"hdlr"][8:12] for t in tracks], [b"vide", b"soun"])
+        media, audio = sorted(tracks, key=lambda t: t[b"hdlr"][8:12] != b"vide")
         scale, ticks = struct.unpack_from(">II", media[b"mdhd"], 12)
-        self.assertAlmostEqual(ticks / scale, 1 / 30)
+        self.assertAlmostEqual(ticks / scale, 0.5)
         table = boxes(boxes(media[b"minf"])[b"stbl"])
-        self.assertEqual(struct.unpack_from(">I", table[b"stsz"], 8)[0], 1)
+        self.assertEqual(struct.unpack_from(">I", table[b"stsz"], 8)[0], 15)
         video = boxes(table[b"stsd"][8:])[b"avc1"]
-        self.assertEqual(struct.unpack_from(">HH", video, 24), (64, 64))
+        self.assertEqual(struct.unpack_from(">HH", video, 24), (512, 288))
         self.assertEqual(boxes(video[78:])[b"avcC"][1], 66)
+        sound = boxes(boxes(audio[b"minf"])[b"stbl"])
+        aac = boxes(sound[b"stsd"][8:])[b"mp4a"]
+        self.assertEqual(struct.unpack_from(">H", aac, 16)[0], 2)
+        self.assertEqual(struct.unpack_from(">I", aac, 24)[0], 48000 << 16)
+        self.assertGreater(struct.unpack_from(">I", sound[b"stsz"], 8)[0], 1)
 
     def test_android_builder_aliases_button_a_to_unity_submit(self):
         for path in (WIN_BUILDER, ANDROID_PY / "gos_android_ondevice.py"):

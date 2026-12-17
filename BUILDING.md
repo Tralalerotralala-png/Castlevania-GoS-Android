@@ -301,7 +301,11 @@ Before changing a builder or publishing an APK, read the current `Agent Progress
 Both builders keep the original movies by default. **Skip Apple Arcade startup splash**
 (`--skip-startup-splash`) replaces only the nine logo clips. **Skip opening video**
 (`--skip-opening-video`) independently replaces `Opening.mp4`. Each selected clip becomes
-a single blank H.264 frame. This still requires a working decoder.
+a half-second blank H.264 clip with silent AAC stereo. This still requires a working decoder.
+For #33, compare both original clips, each skip separately, then both skips together.
+Record the last visible logo and whether the title screen responds. The v1.1.8
+single-frame clip failed with both skips on an Odin 3 Max. Original clips worked there.
+Device confirmation of the new clip is pending.
 
 For [#31](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/31),
 v1.1.7 (`8ebe4f1`) lacked the direct opening asset. The Odin 3 Max cause is unconfirmed.
