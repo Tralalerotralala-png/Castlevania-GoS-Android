@@ -310,8 +310,13 @@ public class MainActivity extends Activity {
                 // or OEM installers refuse to replace it and users have to uninstall first (#17).
                 int nextVersionCode = 116;
                 try {
-                    long installedCode = getPackageManager().getPackageInfo(GAME_PACKAGE, 0).longVersionCode;
-                    if (installedCode + 1 > nextVersionCode) nextVersionCode = (int) (installedCode + 1);
+                    android.content.pm.PackageInfo installed = getPackageManager().getPackageInfo(GAME_PACKAGE, 0);
+                    long installedCode = Build.VERSION.SDK_INT >= 28
+                            ? installed.getLongVersionCode() : installed.versionCode;
+                    if (installedCode >= Integer.MAX_VALUE) {
+                        throw new IllegalStateException("Installed version exceeds the supported upgrade range");
+                    }
+                    nextVersionCode = Math.max(nextVersionCode, (int) installedCode + 1);
                 } catch (android.content.pm.PackageManager.NameNotFoundException e) {
                     // Fresh install; the default identity is fine.
                 }
