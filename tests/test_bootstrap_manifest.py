@@ -40,7 +40,13 @@ class BootstrapManifestTests(unittest.TestCase):
 
     def test_retains_oem_game_mode_interventions(self):
         result = manifest.prepare(SOURCE)
-        self.assertNotIn(b'android.game_mode_config', result)
+        _, _, app = manifest.parse(result)
+        self.assertEqual(manifest.attribute(app, "largeHeap"), "true")
+        for activity in manifest.children(app, "activity"):
+            self.assertEqual(set(manifest.attribute(activity, "configChanges").split("|")),
+                             set("mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|layoutDirection|density|fontScale".split("|")))
+        self.assertIn(b'android.game_mode_config', result)
+        self.assertIn(b'@xml/game_mode_config', result)
         self.assertNotIn(b'supportsPerformanceGameMode', result)
         self.assertNotIn(b'supportsBatteryGameMode', result)
 

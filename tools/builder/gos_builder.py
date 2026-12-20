@@ -54,7 +54,9 @@ CORE_SHADER_RELS = {
     "sharedassets1.assets",
     "Resources/unity_builtin_extra",
 }
-STARTUP_MOVIE_PREFIX = "Movie/AppleLogo/"
+if not getattr(sys, "frozen", False):
+    sys.path.append(str(Path(__file__).resolve().parents[2] / "android-builder/app/src/main/python"))
+from startup_movie import write_movies
 
 
 def _patch_input_manager_for_android(tree: dict) -> bool:
@@ -132,7 +134,14 @@ def _pipeline_fingerprint() -> str:
         return _sha256_file(Path(sys.executable))
     shader_dir = Path(__file__).resolve().parents[1] / "shaders"
     parts = [Path(__file__).read_bytes()]
-    for name in ("convert_shaders_gles3.py", "convert_shaders.py", "msl2gles3.py", "msl2hlsl.py"):
+    for name in (
+        "convert_shaders_gles3.py",
+        "convert_shaders.py",
+        "gles3_rewrite.py",
+        "msl2gles3.py",
+        "msl2hlsl.py",
+        "shader_blob.py",
+    ):
         p = shader_dir / name
         if p.is_file():
             parts.append(p.read_bytes())
@@ -256,16 +265,12 @@ def _patch_ggm(src: Path, dst: Path) -> None:
 
 def _patch_boot_config(src: Path, dst: Path) -> None:
     lines = [ln.strip() for ln in src.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
-    existing_keys = {ln.split("=", 1)[0].strip() for ln in lines if "=" in ln}
-    for key, val in (
-        ("gc-max-time-slice", "3"),
-        ("hdr-display-enabled", "0"),
-        ("androidStartInFullscreen", "1"),
-        ("androidRenderOutsideSafeArea", "1"),
-    ):
-        if key not in existing_keys:
-            lines.append(f"{key}={val}")
-            existing_keys.add(key)
+    required = {"gc-max-time-slice": "3", "hdr-display-enabled": "0",
+                "androidRenderOutsideSafeArea": "1"}
+    lines = [line for line in lines if line.partition("=")[0].strip() not in required]
+    if not any(line.partition("=")[0].strip() == "androidStartInFullscreen" for line in lines):
+        lines.append("androidStartInFullscreen=1")
+    lines.extend(f"{key}={value}" for key, value in required.items())
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -345,7 +350,8 @@ def _convert_ab_single_pass(raw: bytes) -> bytes:
 
 def _process_ab_cached(src: Path, dst: Path, rel_key: str, ab_cas: Path, script_fp: str) -> None:
     src_sha = _sha256_file(src)
-    cas_key = hashlib.sha256(f"{rel_key}|{src_sha}|{script_fp}|vflip=0".encode("utf-8")).hexdigest()
+    tmp_version = 310 if convert_shaders_gles3.msl2gles3.TMP_ES31 else 300
+    cas_key = hashlib.sha256(f"{rel_key}|{src_sha}|{script_fp}|vflip=0|tmp={tmp_version}".encode("utf-8")).hexdigest()
     cas_file = ab_cas / f"{cas_key}.bin"
     cas_meta = ab_cas / f"{cas_key}.sha256"
     if cas_file.is_file() and cas_meta.is_file():
@@ -477,6 +483,7 @@ def _build_base_resources(
     app_dir: Path,
     version_code: str,
     version_name: str,
+    text310: bool = False,
 ) -> Path:
     aapt2 = provider_dir / "tools" / "build-tools" / "aapt2.exe"
     android_jar = provider_dir / "tools" / "android-30" / "android.jar"
@@ -496,7 +503,7 @@ def _build_base_resources(
         },
     )
     ET.SubElement(root, "uses-sdk", {f"{{{ns}}}minSdkVersion": "26", f"{{{ns}}}targetSdkVersion": "30"})
-    ET.SubElement(root, "uses-feature", {f"{{{ns}}}glEsVersion": "0x00030000"})
+    ET.SubElement(root, "uses-feature", {f"{{{ns}}}glEsVersion": "0x00030001" if text310 else "0x00030000"})
     ET.SubElement(root, "uses-feature", {f"{{{ns}}}name": "android.hardware.touchscreen", f"{{{ns}}}required": "false"})
     ET.SubElement(root, "uses-feature", {f"{{{ns}}}name": "android.hardware.touchscreen.multitouch", f"{{{ns}}}required": "false"})
     ET.SubElement(root, "uses-feature", {f"{{{ns}}}name": "android.hardware.gamepad", f"{{{ns}}}required": "false"})
@@ -535,7 +542,7 @@ def _build_base_resources(
             f"{{{ns}}}exported": "true",
             f"{{{ns}}}screenOrientation": "sensorLandscape",
             f"{{{ns}}}theme": "@android:style/Theme.Material.NoActionBar.Fullscreen",
-            f"{{{ns}}}configChanges": "orientation|screenSize|keyboardHidden",
+            f"{{{ns}}}configChanges": "mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|layoutDirection|density|fontScale",
             f"{{{ns}}}launchMode": "singleTop",
         },
     )
@@ -543,11 +550,23 @@ def _build_base_resources(
     ET.SubElement(filt, "action", {f"{{{ns}}}name": "android.intent.action.MAIN"})
     ET.SubElement(filt, "category", {f"{{{ns}}}name": "android.intent.category.LAUNCHER"})
 
+    ET.SubElement(app, "activity", {
+        f"{{{ns}}}name": "org.gosrecomp.bootstrap.SaveActivity",
+        f"{{{ns}}}exported": "true",
+        f"{{{ns}}}launchMode": "singleTop",
+        f"{{{ns}}}theme": "@android:style/Theme.Material.NoActionBar",
+        f"{{{ns}}}configChanges": "mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|layoutDirection|density|fontScale",
+    })
+    # Keep the launcher's explicit component stable for old and new player runtimes.
+    unity_name = "com.unity3d.player.UnityPlayerActivity"
+    adapter = "org.gosrecomp.bootstrap.GamePlayerActivity"
+    has_adapter = ("classes.dex" in zrt.namelist() and
+                   b"Lorg/gosrecomp/bootstrap/GamePlayerActivity;" in zrt.read("classes.dex"))
     unity_act = ET.SubElement(
         app,
         "activity",
         {
-            f"{{{ns}}}name": "com.unity3d.player.UnityPlayerActivity",
+            f"{{{ns}}}name": adapter if has_adapter else unity_name,
             f"{{{ns}}}exported": "false",
             f"{{{ns}}}launchMode": "singleTask",
             f"{{{ns}}}screenOrientation": "sensorLandscape",
@@ -572,9 +591,18 @@ def _build_base_resources(
         ("unity.build-id", str(uuid.uuid5(uuid.NAMESPACE_DNS, f"{package_id}-{profile_id}"))),
     ):
         ET.SubElement(app, "meta-data", {f"{{{ns}}}name": k, f"{{{ns}}}value": v})
+    ET.SubElement(app, "meta-data", {f"{{{ns}}}name": "android.game_mode_config",
+                                     f"{{{ns}}}resource": "@xml/game_mode_config"})
+    if has_adapter:
+        ET.SubElement(app, "activity-alias", {
+            f"{{{ns}}}name": unity_name, f"{{{ns}}}targetActivity": adapter,
+            f"{{{ns}}}exported": "false",
+        })
     ET.ElementTree(root).write(manifest, encoding="utf-8", xml_declaration=True)
 
     res_stage = _prepare_android_res(zrt, tmp / "res", app_dir)
+    (res_stage / "xml").mkdir(exist_ok=True)
+    (res_stage / "xml/game_mode_config.xml").write_text('<game-mode-config/>', encoding="utf-8")
     res_zip = tmp / "res.zip"
     base_apk = tmp / "base_res.apk"
     _run([aapt2, "compile", "--dir", res_stage, "-o", res_zip])
@@ -623,11 +651,15 @@ def _validate_request(req: dict) -> tuple[Path, Path]:
 
 def build_apk(req: dict, provider_dir: Path, progress_path: Path | None) -> Path:
     fw, out_dir = _validate_request(req)
+    # One provider process per build. Ignore inherited developer overrides.
+    msl2gles3.TMP_ES31 = req.get("text_es31") is True
     app_dir = Path(req["app_directory"]).resolve()
     runtime_zip = provider_dir / "runtime" / "android-runtime.zip"
     if not runtime_zip.is_file():
         raise RuntimeError("Bundled Android runtime archive is missing.")
 
+    skip_startup_splash = req.get("skip_startup_splash", False)
+    skip_opening_video = req.get("skip_opening_video", False)
     script_fp = _pipeline_fingerprint()
     cache_dir = _cache_root(SUPPORTED_PROFILE)
     ab_cas = cache_dir / "ab_cas"
@@ -702,10 +734,11 @@ def build_apk(req: dict, provider_dir: Path, progress_path: Path | None) -> Path
             package_id=PUBLIC_PACKAGE,
             profile_id=SUPPORTED_PROFILE,
             app_dir=app_dir,
-            version_code=str(req.get("version_code", "116")),
+            version_code="120",
+            text310=msl2gles3.TMP_ES31,
             # Keep the donor identity stable and advance only the recomp release
             # digit for installable updates, for example v1 -> v2.
-            version_name=str(req.get("version_name", "1.4.2-recompv16")),
+            version_name="1.4.2-recompv20",
         )
 
         _write_progress(progress_path, 0.90, "Packaging self-contained Android APK…")
@@ -752,27 +785,7 @@ def build_apk(req: dict, provider_dir: Path, progress_path: Path | None) -> Path
                 zout.write(p, f"assets/ab/{p.name}", compress_type=zipfile.ZIP_STORED)
 
             movie_dir = app_dir / "Data" / "Raw" / "Movie"
-            if movie_dir.is_dir():
-                for mp in sorted(movie_dir.rglob("*")):
-                    if not mp.is_file():
-                        continue
-                    rel_movie = "Movie/" + mp.relative_to(movie_dir).as_posix()
-                    # Only the AppleLogo clips play before the external payload cache is mounted.
-                    # Keep that small startup family direct;
-                    # campaign movies stay in the verified payload once mounted,
-                    # avoiding hundreds of megabytes of duplicate MP4 data.
-                    if rel_movie.startswith(STARTUP_MOVIE_PREFIX):
-                        zout.write(mp, "assets/" + rel_movie, compress_type=zipfile.ZIP_STORED)
-                    info = zipfile.ZipInfo("assets/gos-payload/" + rel_movie)
-                    info.compress_type = zipfile.ZIP_STORED
-                    h = hashlib.sha256()
-                    sz = 0
-                    with mp.open("rb") as src_f, zout.open(info, "w") as dst_f:
-                        for chunk in iter(lambda: src_f.read(1024 * 1024), b""):
-                            h.update(chunk)
-                            sz += len(chunk)
-                            dst_f.write(chunk)
-                    rows.append(f"{h.hexdigest()}\t{sz}\t{rel_movie}")
+            write_movies(zout, movie_dir, rows, skip_startup_splash, skip_opening_video)
 
             payload_sources: list[tuple[str, Path, int]] = [("UnityFramework", fw, zipfile.ZIP_DEFLATED)]
             for ab_p in sorted(ab_out.rglob("*")):
@@ -806,8 +819,14 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--request", type=Path, required=True)
     parser.add_argument("--result", type=Path, required=True)
+    parser.add_argument("--skip-startup-splash", action="store_true")
+    parser.add_argument("--skip-opening-video", action="store_true")
     args = parser.parse_args()
     req = json.loads(args.request.read_text(encoding="utf-8"))
+    if args.skip_startup_splash:
+        req["skip_startup_splash"] = True
+    if args.skip_opening_video:
+        req["skip_opening_video"] = True
     provider_dir = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
     progress_path = args.result.resolve().parent / "progress.json"
     apk_path = build_apk(req, provider_dir, progress_path)
@@ -820,8 +839,13 @@ def main() -> int:
         "framework_sha256": req["framework_sha256"],
         "metadata_sha256": req["metadata_sha256"],
         "apk": apk_path.name,
+        "text_es31": msl2gles3.TMP_ES31,
         "sha256": _sha256_file(apk_path),
     }
+    if req.get("skip_startup_splash"):
+        result["skip_startup_splash"] = True
+    if req.get("skip_opening_video"):
+        result["skip_opening_video"] = True
     _atomic_json(args.result, result)
     return 0
 

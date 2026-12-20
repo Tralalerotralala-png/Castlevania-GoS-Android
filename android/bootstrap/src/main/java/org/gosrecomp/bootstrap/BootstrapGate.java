@@ -23,7 +23,15 @@ public final class BootstrapGate {
             if (acquired == null) throw new IOException("Game preparation is already running.");
             try (FileLock held = acquired; ApkPayloadSource source = new ApkPayloadSource(installedApk)) {
                 AssetBootstrap.checkCancelled(cancellation);
-                return AssetBootstrap.install(internal, externalCache, source.index, source, cancellation, progress);
+                try {
+                    return AssetBootstrap.install(internal, externalCache, source.index, source, cancellation, progress);
+                } catch (AssetBootstrap.ExistingDataException mismatch) {
+                    // A transient cache mismatch can clear on a full recheck after upgrade.
+                    // Require the old stamp and repeat all checks once under the same lock.
+                    if (!PayloadStamp.previousIndex(internal, source.index.id)) throw mismatch;
+                    AssetBootstrap.checkCancelled(cancellation);
+                    return AssetBootstrap.install(internal, externalCache, source.index, source, cancellation, progress);
+                }
             }
         }
     }

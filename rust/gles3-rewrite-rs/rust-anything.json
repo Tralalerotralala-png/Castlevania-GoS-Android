@@ -1,0 +1,188 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "tools/shaders/gles3_rewrite.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "gles3-rewrite-rs",
+  "exports": [
+    {
+      "name": "glsl_type",
+      "file": "tools/shaders/gles3_rewrite.py",
+      "line": 39,
+      "params": [
+        {
+          "name": "base",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "n",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "split_type_glsl",
+      "file": "tools/shaders/gles3_rewrite.py",
+      "line": 43,
+      "params": [
+        {
+          "name": "t",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "strip_half_literals",
+      "file": "tools/shaders/gles3_rewrite.py",
+      "line": 48,
+      "params": [
+        {
+          "name": "s",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "tokenize_glsl",
+      "file": "tools/shaders/gles3_rewrite.py",
+      "line": 153,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "rewrite_comparisons",
+      "file": "tools/shaders/gles3_rewrite.py",
+      "line": 229,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "rewrite_body_to_glsl",
+      "file": "tools/shaders/gles3_rewrite.py",
+      "line": 260,
+      "params": [
+        {
+          "name": "body",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "cb_names",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "tex_kinds",
+          "ts_type": "Record<string, string>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "pack_fn",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "select_helpers",
+      "file": "tools/shaders/gles3_rewrite.py",
+      "line": 546,
+      "params": [
+        {
+          "name": "code",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "unflip_metal_y_in_vertex",
+      "file": "tools/shaders/gles3_rewrite.py",
+      "line": 554,
+      "params": [
+        {
+          "name": "body",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "shader_name",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "allocator": "rusty_alloc",
+  "end_state": "bindings"
+}

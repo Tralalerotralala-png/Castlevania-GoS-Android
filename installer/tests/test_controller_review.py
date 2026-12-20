@@ -33,6 +33,24 @@ class ControllerReviewTests(unittest.TestCase):
         self.controller = self.fixture.controller
         self.runner = self.fixture.runner
 
+    def test_text_probe_never_guesses_or_leaves_a_target_file_after_failure(self):
+        from unittest.mock import Mock
+        provider = Mock()
+        provider.tool.side_effect = lambda name: name
+        with patch.object(self.controller, "_devices", return_value=[
+                {"device_id": "chosen", "status": "device"}]), patch.object(self.runner, "run") as run:
+            for device in (None, "", "missing", "not a device"):
+                self.assertFalse(self.controller._text_es31(provider, device))
+            run.assert_not_called()
+            for answer, ok in (("driver warning\nGOS_TEXT_310\n", True), ("GOS_TEXT_300", False),
+                               ("", False), ("bad GOS_TEXT_310", False), (SetupError("timeout"), False)):
+                run.reset_mock()
+                run.side_effect = ["", "", answer, ""]
+                self.assertEqual(self.controller._text_es31(provider, "chosen"), ok)
+                calls = [c.args[0] for c in run.call_args_list]
+                self.assertTrue(all(c[:3] == ["adb", "-s", "chosen"] for c in calls))
+                self.assertEqual(calls[-1][3:], ["shell", "rm", "-f", calls[0][-1]])
+
     def test_clean_install_queries_presence_before_pm_path(self):
         runner = StrictAbsentPackageRunner()
         self.fixture.runner = self.controller._runner = runner
@@ -92,6 +110,18 @@ class ControllerReviewTests(unittest.TestCase):
         with self.assertRaisesRegex(SetupError, "newer app"):
             self.controller.install(Path(result["receipt_path"]), "SYNTHETIC")
         self.assertFalse(any("install" in args or "-d" in args for args in self.runner.calls))
+
+    def test_android_without_getconf_uses_measured_kernel_page_size(self):
+        result = self.fixture.build()
+        original = self.runner.run
+        def no_getconf(argv, **kwargs):
+            if "getconf" in argv:
+                raise SetupError("getconf: not found")
+            if "/proc/self/smaps" in argv:
+                return "KernelPageSize:        4 kB\n"
+            return original(argv, **kwargs)
+        self.runner.run = no_getconf
+        self.assertEqual(self.controller.install(Path(result["receipt_path"]), "SYNTHETIC")["status"], "installed")
 
     def test_unrecognized_memory_page_size_is_not_assumed_compatible(self):
         result = self.fixture.build()

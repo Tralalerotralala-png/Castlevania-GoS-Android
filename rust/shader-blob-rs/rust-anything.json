@@ -1,0 +1,104 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "tools/shaders/shader_blob.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "shader-blob-rs",
+  "exports": [
+    {
+      "name": "read_entries",
+      "file": "tools/shaders/shader_blob.py",
+      "line": 68,
+      "params": [
+        {
+          "name": "raw",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "read_subprogram",
+      "file": "tools/shaders/shader_blob.py",
+      "line": 73,
+      "params": [
+        {
+          "name": "sub",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "write_subprogram",
+      "file": "tools/shaders/shader_blob.py",
+      "line": 111,
+      "params": [
+        {
+          "name": "o",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "pybytes",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "write_entries",
+      "file": "tools/shaders/shader_blob.py",
+      "line": 150,
+      "params": [
+        {
+          "name": "subs",
+          "ts_type": "pybytes[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "pybytes",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "msl_of",
+      "file": "tools/shaders/shader_blob.py",
+      "line": 165,
+      "params": [
+        {
+          "name": "sub",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "allocator": "rusty_alloc",
+  "end_state": "bindings"
+}

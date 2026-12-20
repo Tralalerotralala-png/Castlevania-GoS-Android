@@ -5,7 +5,87 @@ produces the Android ARM64 bridge, bootstrap importer, installer and clean-room
 diagnostic tools. It does not contain the original game payload, donor archive,
 translated game objects, signing keys or private Unity distribution.
 
-## Current checkpoint — 2026-12-06
+## v1.1.9 builder handoff
+
+PR #34 changes both skip options. Builder code 119 produces game version
+`1.4.2-recompv20` (120). Generate both resource templates with these game values.
+Keep the v1.1.8 Windows aligner. See #33 for device feedback.
+
+## v1.1.8 builder handoff
+
+Based on PR #32 (`10d2ea9`). Both builders must display 1.1.8. The Android builder
+uses code 118. Both game outputs must report `org.gosrecomp.android`,
+`1.4.2-recompv19`, code 119. Regenerate both resource templates with
+`android_template.py` using 119 and 1.4.2-recompv19, once with `--text-es31`
+and once without. Follow the Windows staging and movie checks below.
+
+## Black-box text [#23](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/23#issuecomment-7727484453) — candidate, F7 unverified
+
+Both v1.1.7 builders generate `org.gosrecomp.android` version 118 (`1.4.2-recompv18`).
+Android runs TextShaderProbe on a worker. Windows runs the same compiled probe through
+ADB on the selected target and checks it again before installing an enhanced build.
+The probe compiles and links a small sampler program and checks locations and unit readback.
+A missing target or unsuccessful probe selects the baseline. The environment override below
+is only for offline shader tests. Production builds use the probe result.
+Only OpenGL ES 3.1/3.2 enables literal sampler locations and GLSL ES 3.10 in both stages of
+TextMeshPro and TextMeshPro Fixed Distance Field. Unknown targets, ES 3.0 and Mobile stay
+on GLSL ES 3.00. Both bundle caches include this choice. Core assets are reconverted.
+
+Both builders use `build_gles3_bindings` then `msl2gles3.emit_pair_gles3`. Windows can
+bundle Rust body rewriting and table writing. Android uses the mirrored Python fallback
+without those extensions. The final declarations come from Python in either case.
+After a single-member ZIP round trip of `assets/bin/Data/globalgamemanagers.assets`,
+the full variant retained `_MainTex`, `_FaceTex`, `_OutlineTex` at units 0/1/2. Fixed
+can use 1 for either face or outline, depending on the variant. Mobile uses only atlas 0.
+The probe queries each location, sets the unit with `glUniform1i`, reads it back and
+samples distinct colors. Unity's player binding code is unavailable here. High locations
+alone do not prove a unit error. On a POCO X7 a separate v18 test APK showed a readable Crystal Drop banner, combo counter and enemy names. The F7 tutorial still needs testing.
+
+Repeat from the builder environment with glslang on PATH. Set `$ipa` to the local original
+IPA, `$scratch` to an empty temporary directory and `$targetGL` to the verified version
+(synthetic profile string `OpenGL ES 3.2` for offline testing only).
+
+```powershell
+$env:PORTKIT_REQUIRE_GLSLANG='1'
+python -m unittest discover -s tests -p test_builder_pipeline.py
+python -m unittest discover -s tests -p test_shader_glslang.py
+python tests/tmp_sampler_fixture.py android $scratch
+$env:RUST_ANYTHING_MODE='old'
+foreach ($gl in 'OpenGL ES 3.0', $targetGL) {
+    $env:GOS_TMP_VERIFIED_GL_VERSION=$gl
+    python tests/trace_tmp_asset.py windows $ipa
+    python tests/trace_tmp_asset.py android $ipa
+}
+# With both native Python extensions on PYTHONPATH
+$env:RUST_ANYTHING_MODE='new'
+python -c "import gles3_rewrite_rs, shader_blob_rs, sys, runpy; sys.path.insert(0,'tests'); runpy.run_path('tests/trace_tmp_asset.py')" windows $ipa
+Remove-Item Env:GOS_TMP_VERIFIED_GL_VERSION, Env:RUST_ANYTHING_MODE, Env:PORTKIT_REQUIRE_GLSLANG
+# With Android NDK clang on PATH
+clang --target=aarch64-linux-android26 tests/tmp_sampler_probe.c -o "$scratch/probe" -lEGL -lGLESv3
+```
+
+- Compiler: 17 builder and 2 shader tests passed, including cold/warm switching with a fixed fingerprint.
+  glslang linked 100 distinct pairs from 136 entries per trace. Windows and Android tables
+  matched in both modes. Windows Rust matched the Python candidate. Mobile stayed byte-identical.
+- Host: ANGLE ES 3.0 sampled units 0/1/2 at locations 52/53/54 (white), Mobile red.
+  Forcing 3.10 failed as expected. No running emulator tested.
+- Phone: in a temporary wireless ADB directory run `./probe legacy.vert legacy.frag legacy`,
+  `./probe candidate.vert candidate.frag candidate` and `./probe mobile.vert mobile.frag mobile`
+  using only synthetic files. POCO X7 Mali-G720 ES 3.2 returned locations 0/2/1 then 0/1/2,
+  units 0/1/2 both times, white/white/red and zero GL errors.
+
+**F7 before/after** — use isolated test installs, identical disposable progress, language,
+settings, driver and scene. Record Unity GL version and invalid-unit errors for both runs.
+Check tutorial black boxes, an already readable label, stage banner, combo and victory text,
+then quit and reload the disposable save. A baseline without the symptom is inconclusive.
+
+## v1.1.5 startup and installation checks
+
+Both builders target `1.4.2-recompv17` (117). The importer change is `12d6627`, the emulator startup change is `61e99a6`, and `3626b47` includes the complete launcher in CI and the local checkpoint compiler. The v17 game needs to be rebuilt and installed for launcher fixes to take effect. Keep the installed signing key and back up saves first.
+
+Run the emulator checks in [the release runbook](docs/RELEASE_RUNBOOK.md) before rebuilding both packages. Check the final resource data offset from the ZIP **local header**. Its padding can differ from the central directory. Keep each launcher build tied to its own signed APK and receipt.
+
+## Earlier checkpoint — 2026-12-06
 
 - Supported donor: iOS 1.4.2, Unity 2020.3.30f1, IL2CPP metadata
   v27. `UnityFramework` SHA-256 is
@@ -37,12 +117,21 @@ translated game objects, signing keys or private Unity distribution.
   conversion at six workers, reducing memory pressure and thermal throttling on
   two- and four-core phones while retaining the existing content-addressed
   cache.
-- APK packaging keeps only the small `Movie/AppleLogo/` startup family in the
-  direct asset namespace. All campaign movies remain in the indexed external
-  payload, eliminating the previous full-movie duplication while preserving
-  startup-video resolution.
+- Both startup paths now include `Movie/AppleLogo/` and `Movie/Opening.mp4`.
+  The opening adds about 44 MiB to a default build. Lucy and the monologues
+  stay in the indexed payload only.
 
-## Large APK packaging (Android builder)
+## Large APK packaging
+
+For Windows packages built after #31, use the Windows SDK Build Tools 35.0.0
+aligner. The v1.1.7 tool rejects a default 2,162,400,325-byte APK. After building
+the updated provider and its manifest, run the command below with a new destination.
+Package the resulting directory as `providers/`. Check the default build with
+both skips off, since the smaller replacement clips can hide this failure.
+
+```powershell
+python installer/tools/stage_zipalign.py $sourceProviders "$sdk/build-tools/35.0.0" $newProviders
+```
 
 [Issue #4](../../issues/4): `LargeZipFile: Central directory offset would require ZIP64 extensions` occurs while the builder finalizes the unsigned game APK, before signing or installation. CPython 3.12 switches to ZIP64 above 2,147,483,647 bytes. Keep `allowZip64=False`: Android APK signature verification rejects ZIP64 APKs. The classic-ZIP writer cutoff is raised in the current source while retaining classic ZIP records; final offsets still have to fit after alignment and signing.
 
@@ -86,6 +175,20 @@ Info** button labels, live gameplay controls, and button remapping using a
 **Nintendo Switch Pro Controller**; broader third-party controller coverage
 remains ongoing. The new legacy-InputManager Submit alias still needs a fresh
 APK install and focused-menu acceptance check on hardware.
+
+## Optional WineDroid smoke testing
+
+[WineDroid](https://winedroid.soham.sh/demo/) is an experimental compatibility
+layer that runs selected Android apps in a browser or native desktop build. It
+is useful for small Android UI and package smoke tests, but it is not a
+replacement for a real ARM64 phone or emulator. The browser build does not
+support Android native `.so` libraries, which the generated game APK needs.
+
+Use WineDroid only with a tiny synthetic test APK or a non-game helper APK.
+Never paste the iOS donor, `GoSRecomp.apk`, a generated game payload, saves, or
+private runtime artifacts into the public demo. A WineDroid result is
+supplemental evidence and cannot pass the device gameplay, GPU, save or release
+gates.
 
 ## Source-to-APK boundaries
 
@@ -191,11 +294,30 @@ Before changing a builder or publishing an APK, read the current `Agent Progress
 
 ## Builder identity and packaging gates
 
-- The current game identity is `1.4.2-recompv16` with Android `versionCode=116`. Update both builder implementations and verify the final generated APK with `aapt dump badging`.
+- The v1.1.5 game identity is `1.4.2-recompv17` with Android `versionCode=117`. Update both builder implementations and verify the final generated APK with `aapt dump badging`.
 - The Windows builder's default identity is in `tools/builder/gos_builder.py`. The Android builder packages a nested `base_res.apk` inside `assets/runtime/android-runtime.zip`. Patch the inner `AndroidManifest.xml`, never the outer runtime ZIP bytes. Match the longest prior identity first so `recompv1` cannot accidentally match `recompv15` and corrupt the compiled string pool.
 - The Android runtime base must be the game resource package. A builder-shell `base_res.apk` is invalid for donor-to-game conversion. Verify its manifest package is `org.gosrecomp.android` before packaging.
 - After every builder rebuild, inspect the actual final artifacts, not only source or signatures. Run `aapt dump badging` on both generated game APKs, verify v2/v3 signatures, and open the APK with a ZIP reader.
 - Test a fresh IPA conversion with each builder. For an upgrade test, use the same signing identity as the installed v15 package, run `adb install -r`, and verify the package version plus a readable save file after launch. Never clear the game package or save directory during this check.
 - Clear only the Android builder's own cache when testing a fresh runtime. A stale `files/runtime/android-runtime.zip` can hide a broken packaged base resource.
-- Upload the exact rebuilt Windows ZIP and Android builder APK to the v1.1.4 draft. Publish only after both builders have emitted valid v16 APKs and the normal upgrade test has passed.
+- Upload the exact rebuilt Windows ZIP and Android builder APK to the matching draft only after verification. Publish only after both builders have emitted valid v17 APKs and the upgrade, save and gameplay tests have passed.
 
+## Startup splash checks
+
+Both builders keep the original movies by default. **Skip Apple Arcade startup splash**
+(`--skip-startup-splash`) replaces only the nine logo clips. **Skip opening video**
+(`--skip-opening-video`) independently replaces `Opening.mp4`. Each selected clip becomes
+a half-second blank H.264 clip with silent AAC stereo. This still requires a working decoder.
+For #33, compare both original clips, each skip separately, then both skips together.
+Record the last visible logo and whether the title screen responds. The v1.1.8
+single-frame clip failed with both skips on an Odin 3 Max. Original clips worked there.
+Device confirmation of the new clip is pending.
+
+For [#31](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/31),
+v1.1.7 (`8ebe4f1`) lacked the direct opening asset. The Odin 3 Max cause is unconfirmed.
+Test all four option combinations with `python -m unittest discover -s tests -p test_builder_pipeline.py -k movie`.
+Verify identical, stored, four-byte-aligned startup files in both APK paths and one index row per movie.
+On Android 15, check a default build first, then both skips if needed. Confirm the title screen
+appears, a save reloads, and a story movie still plays. Do not clear game data.
+
+Keep bundle extraction enabled until the runtime can open the full bundle set directly from the APK. The current loader expects files under `data/cache/ab/`.

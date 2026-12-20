@@ -13,166 +13,23 @@ import UnityPy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import msl2hlsl
+from shader_blob import (
+    METAL_HEADER,
+    _Reader as Reader,
+    _Writer as Writer,
+    msl_of,
+    read_entries,
+    read_subprogram,
+    write_entries,
+    write_subprogram,
+)
 
 PLATFORM_METAL, PLATFORM_D3D11 = 14, 4
 METAL_VS, METAL_FS = 23, 24
 DX11_VS_SM50, DX11_PS_SM50 = 16, 18
-METAL_HEADER = 56  # 0xF00DCAFE container before the MSL text
-
-
-# ------------------------------------------------------------ blob format
-
-class Reader:
-    def __init__(self, b, p=0):
-        self.b, self.p = b, p
-
-    def i32(self):
-        v = struct.unpack_from("<i", self.b, self.p)[0]
-        self.p += 4
-        return v
-
-    def align(self):
-        self.p = (self.p + 3) & ~3
-
-    def string(self):
-        n = self.i32()
-        v = self.b[self.p:self.p + n].decode("utf-8", "replace")
-        self.p += n
-        self.align()
-        return v
-
-    def blob(self):
-        n = self.i32()
-        v = self.b[self.p:self.p + n]
-        self.p += n
-        self.align()
-        return v
-
-
-class Writer:
-    def __init__(self):
-        self.parts = []
-        self.size = 0
-
-    def raw(self, b):
-        self.parts.append(b)
-        self.size += len(b)
-
-    def i32(self, v):
-        self.raw(struct.pack("<i", v))
-
-    def align(self):
-        pad = (-self.size) & 3
-        if pad:
-            self.raw(bytes(pad))
-
-    def string(self, s):
-        b = s.encode("utf-8")
-        self.i32(len(b))
-        self.raw(b)
-        self.align()
-
-    def blob(self, b):
-        self.i32(len(b))
-        self.raw(b)
-        self.align()
-
-    def bytes(self):
-        return b"".join(self.parts)
-
-
-def read_entries(raw):
-    n = struct.unpack_from("<i", raw, 0)[0]
-    return [struct.unpack_from("<3i", raw, 4 + 12 * i) for i in range(n)]
-
-
-def read_subprogram(sub):
-    r = Reader(sub)
-    o = {"version": r.i32(), "type": r.i32(), "stats": [r.i32() for _ in range(4)]}
-    o["keywords"] = [r.string() for _ in range(r.i32())]
-    o["local_keywords"] = [r.string() for _ in range(r.i32())]
-    o["code"] = r.blob()
-    o["source_map"] = r.i32()
-    o["channels"] = [(r.i32(), r.i32()) for _ in range(r.i32())]
-    cbs = []
-    for _ in range(r.i32()):
-        cb = {"name": r.string(), "size": r.i32(), "params": []}
-        for _ in range(r.i32()):
-            cb["params"].append({"name": r.string(), "type": r.i32(), "rows": r.i32(), "cols": r.i32(),
-                                 "matrix": r.i32(), "array": r.i32(), "offset": r.i32()})
-        cb["struct_params"] = r.i32()
-        cbs.append(cb)
-    o["cbuffers"] = cbs
-    binds = []
-    for _ in range(r.i32()):
-        b = {"name": r.string(), "kind": r.i32(), "index": r.i32(), "extra": r.i32()}
-        if b["kind"] == 0:
-            b["dim"] = r.i32()
-        binds.append(b)
-    o["bindings"] = binds
-    if r.p != len(sub):
-        raise ValueError("unparsed subprogram tail")
-    return o
-
-
-def write_subprogram(o):
-    w = Writer()
-    w.i32(o["version"])
-    w.i32(o["type"])
-    for s in o["stats"]:
-        w.i32(s)
-    w.i32(len(o["keywords"]))
-    for k in o["keywords"]:
-        w.string(k)
-    w.i32(len(o["local_keywords"]))
-    for k in o["local_keywords"]:
-        w.string(k)
-    w.blob(o["code"])
-    w.i32(o["source_map"])
-    w.i32(len(o["channels"]))
-    for s, t in o["channels"]:
-        w.i32(s)
-        w.i32(t)
-    w.i32(len(o["cbuffers"]))
-    for cb in o["cbuffers"]:
-        w.string(cb["name"])
-        w.i32(cb["size"])
-        w.i32(len(cb["params"]))
-        for p in cb["params"]:
-            w.string(p["name"])
-            for k in ("type", "rows", "cols", "matrix", "array", "offset"):
-                w.i32(p[k])
-        w.i32(cb["struct_params"])
-    w.i32(len(o["bindings"]))
-    for b in o["bindings"]:
-        w.string(b["name"])
-        w.i32(b["kind"])
-        w.i32(b["index"])
-        w.i32(b["extra"])
-        if b["kind"] == 0:
-            w.i32(b["dim"])
-    return w.bytes()
-
-
-def write_entries(subs):
-    head = 4 + 12 * len(subs)
-    w = Writer()
-    w.i32(len(subs))
-    off = head
-    for s in subs:
-        w.i32(off)
-        w.i32(len(s))
-        w.i32(0)
-        off += len(s)
-    for s in subs:
-        w.raw(s)
-    return w.bytes()
 
 
 # ----------------------------------------------------------- conversion
-
-def msl_of(sub):
-    return sub["code"][METAL_HEADER:].decode("utf-8", "replace").rstrip("\0")
 
 
 # A program for variants the translator cannot handle (instancing buffers):

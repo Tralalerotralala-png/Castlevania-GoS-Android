@@ -12,15 +12,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3.2.2
         with:
           packages: platform-tools
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
         with:
           gradle-version: '8.9'
       - name: Install pinned Android SDK/NDK/CMake
@@ -47,7 +47,7 @@ jobs:
           ctest --test-dir build-host --output-on-failure
       - name: G3 safe synthetic source and virtual-slot tests (no private original files)
         run: |
-          python3 -m pip install --disable-pip-version-check lz4 attrs fsspec
+          python3 -m pip install --disable-pip-version-check --require-hashes -r installer/requirements-runtime.lock
           python3 -m unittest discover -s tests -p 'test_ios142_controller.py' -v
           python3 -m unittest discover -s tests -p 'test_read_installed_candidate.py' -v
           python3 -m unittest discover -s tests -p 'test_builder_pipeline.py' -v
@@ -65,12 +65,7 @@ jobs:
             mkdir -p "$output/classes" "$output/dex"
             javac --release 8 -encoding UTF-8 -classpath "$platform" -d "$output/classes" \
               tools/local_checkpoint/*.java \
-              android/bootstrap/src/main/java/org/gosrecomp/bootstrap/BluetoothAudioWatchdog.java \
-              android/bootstrap/src/main/java/org/gosrecomp/bootstrap/AndroidControllerBridge.java \
-              android/bootstrap/src/main/java/org/gosrecomp/bootstrap/GameRuntimePolicy.java \
-              android/bootstrap/src/main/java/org/gosrecomp/bootstrap/ResumeWatchdog.java \
-           android/bootstrap/src/main/java/org/gosrecomp/bootstrap/AssetIndex.java \
-           android/bootstrap/src/main/java/org/gosrecomp/bootstrap/DisplayModeHelper.java
+              android/bootstrap/src/main/java/org/gosrecomp/bootstrap/*.java
             jar cf "$output/launcher.jar" -C "$output/classes" .
             "$ANDROID_HOME/build-tools/35.0.0/d8" --release --min-api 26 --lib "$platform" \
               --output "$output/dex" "$output/launcher.jar"
@@ -101,7 +96,7 @@ jobs:
           gitleaks git --redact --ignore-gitleaks-allow --config .gitleaks.toml .
       - name: Upload AAR APKs and failure evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: gos-arm64-android-ci-evidence
           if-no-files-found: warn

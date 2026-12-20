@@ -44,14 +44,14 @@ def build_host(root, ndk, lld, output, *, enable_controller_hooks=True, il2cpp_i
     if os.environ.get("GOS_IOS142_CAMERA_TRACE") == "1":
         from spfx_camera_trace import bind_camera_trace
         source = bind_camera_trace(source, 0x11BDF30)
-    if os.environ.get("GOS_IOS142_GL_TRACE") == "1":
-        from ios142_gl_trace import bind_gl_trace
-        source = bind_gl_trace(source)
     source = source.replace("#include <GLES3/gl3.h>", "#include <GLES3/gl3.h>\n#include \"spfx_mipmap_guard.h\"", 1)
     source = source.replace("g_texturesUploaded.fetch_add(1, std::memory_order_relaxed);", "gos_spfx::noteTex2DLevel(static_cast<GLenum>(c.x[0]), static_cast<GLint>(c.x[1]));\n    g_texturesUploaded.fetch_add(1, std::memory_order_relaxed);")
     source = source.replace("glCopyTexImage2D(static_cast<GLenum>(c.x[0]),", "gos_spfx::noteTex2DLevel(static_cast<GLenum>(c.x[0]), static_cast<GLint>(c.x[1]));\n    glCopyTexImage2D(static_cast<GLenum>(c.x[0]),")
     source = source.replace("if (gos_spfx::copyMutableColor(", "gos_spfx::noteTex2DLevel(static_cast<GLenum>(c.x[0]), static_cast<GLint>(c.x[1]));\n    if (gos_spfx::copyMutableColor(")
     source = source.replace("glDeleteTextures(static_cast<GLsizei>(c.x[0]), static_cast<const GLuint*>(P(c.x[1])));", "gos_spfx::forgetTextures(static_cast<GLsizei>(c.x[0]), static_cast<const GLuint*>(P(c.x[1])));\n    glDeleteTextures(static_cast<GLsizei>(c.x[0]), static_cast<const GLuint*>(P(c.x[1])));")
+    if os.environ.get("GOS_IOS142_GL_TRACE") == "1":
+        from ios142_gl_trace import bind_gl_trace
+        source = bind_gl_trace(source)
     start = source.index("    void HostInfo(Ctx& c)")
     end = source.index("    void MachHostSelf(", start)
     if "info[1] = static_cast<int32_t>(ncpu);" not in source[start:end]:

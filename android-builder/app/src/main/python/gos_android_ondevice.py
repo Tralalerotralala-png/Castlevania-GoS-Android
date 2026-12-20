@@ -17,6 +17,7 @@ import stat
 import struct
 import sys
 import tempfile
+import threading
 import types
 import unicodedata
 import uuid
@@ -52,6 +53,7 @@ FRAMEWORK_SHA256_ALIASES = {
 METADATA_SHA256 = "d24ac3c50cdcef981d69519ef7f695be39763472495708efcbee5a6cf8df3250"
 
 GFX_OPENGLES3 = 11
+_build_lock = threading.Lock()
 TARGET_IOS = 9
 TARGET_ANDROID = 13
 STORED_EXTS = (".ress", ".resource", ".png", ".mp4")
@@ -63,7 +65,7 @@ CORE_SHADER_RELS = {
     "sharedassets1.assets",
     "Resources/unity_builtin_extra",
 }
-STARTUP_MOVIE_PREFIX = "Movie/AppleLogo/"
+from startup_movie import write_movies
 
 
 def _patch_input_manager_for_android(tree: dict) -> bool:
@@ -131,7 +133,14 @@ def _pipeline_fingerprint() -> str:
         targets.append((__name__, None))
     targets.extend(
         (Path(name).stem, name)
-        for name in ("convert_shaders_gles3.py", "convert_shaders.py", "msl2gles3.py", "msl2hlsl.py")
+        for name in (
+            "convert_shaders_gles3.py",
+            "convert_shaders.py",
+            "gles3_rewrite.py",
+            "msl2gles3.py",
+            "msl2hlsl.py",
+            "shader_blob.py",
+        )
     )
 
     for mod_name, filename in targets:
@@ -358,16 +367,12 @@ def _patch_ggm(src: Path, dst: Path) -> None:
 
 def _patch_boot_config(src: Path, dst: Path) -> None:
     lines = [ln.strip() for ln in src.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
-    existing_keys = {ln.split("=", 1)[0].strip() for ln in lines if "=" in ln}
-    for key, val in (
-        ("gc-max-time-slice", "3"),
-        ("hdr-display-enabled", "0"),
-        ("androidStartInFullscreen", "1"),
-        ("androidRenderOutsideSafeArea", "1"),
-    ):
-        if key not in existing_keys:
-            lines.append(f"{key}={val}")
-            existing_keys.add(key)
+    required = {"gc-max-time-slice": "3", "hdr-display-enabled": "0",
+                "androidRenderOutsideSafeArea": "1"}
+    lines = [line for line in lines if line.partition("=")[0].strip() not in required]
+    if not any(line.partition("=")[0].strip() == "androidStartInFullscreen" for line in lines):
+        lines.append("androidStartInFullscreen=1")
+    lines.extend(f"{key}={value}" for key, value in required.items())
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -446,7 +451,8 @@ def _convert_ab_single_pass(raw: bytes) -> bytes:
 
 def _process_ab_cached(src: Path, dst: Path, rel_key: str, ab_cas: Path, script_fp: str) -> None:
     src_sha = _sha256_file(src)
-    cas_key = hashlib.sha256(f"{rel_key}|{src_sha}|{script_fp}|vflip=0".encode("utf-8")).hexdigest()
+    tmp_version = 310 if convert_shaders_gles3.msl2gles3.TMP_ES31 else 300
+    cas_key = hashlib.sha256(f"{rel_key}|{src_sha}|{script_fp}|vflip=0|tmp={tmp_version}".encode("utf-8")).hexdigest()
     cas_file = ab_cas / f"{cas_key}.bin"
     cas_meta = ab_cas / f"{cas_key}.sha256"
     if cas_file.is_file() and cas_meta.is_file():
@@ -587,59 +593,33 @@ def _aligned_zipinfo(zout: zipfile.ZipFile, arcname: str, align: int = 4) -> zip
     return info
 
 
-def _patch_base_resource_identity(base_res_bytes: bytes, version_code=None) -> bytes:
-    """Advance the packaged game's install identity while preserving compiled resources."""
-    source = zipfile.ZipFile(io.BytesIO(base_res_bytes), "r")
-    output = io.BytesIO()
-    with zipfile.ZipFile(output, "w") as patched_zip:
-        for info in source.infolist():
-            data = source.read(info.filename)
-            if info.filename == "AndroidManifest.xml":
-                data = _patch_manifest_identity(data, version_code=version_code)
-            patched_zip.writestr(info, data)
-    return output.getvalue()
-
-
-_KNOWN_IDENTITY_NAMES = (
-    "1.4.2-recompv1".encode("utf-16le"),
-    "1.4.2-recompv15".encode("utf-16le"),
-)
-_KNOWN_IDENTITY_CODES = (0x65, 0x73)  # versionCode 101 and 115
-_DEFAULT_IDENTITY_CODE = 0x74         # 116 -> "1.4.2-recompv16"
-
-
-def _patch_manifest_identity(manifest_bytes: bytes, version_code=None) -> bytes:
-    """Rewrite the packaged game's version identity inside a binary AndroidManifest.
-
-    ``versionCode`` is what governs replace-installs: when every generated build
-    stamps the same code (116), OEM installers refuse to overwrite an existing app
-    and users must uninstall first (#17). When *version_code* is given, that value
-    becomes the target so consecutive generations advance instead of colliding.
-    The versionName string only advances in place when its UTF-16LE byte length
-    matches: AXML stores strings as a contiguous pool with absolute offsets, and a
-    different-length rewrite would shift every following entry. The code always
-    advances; the name is cosmetic.
-    """
-    target_code = int(version_code) if version_code else _DEFAULT_IDENTITY_CODE
-    old_name = next((name for name in sorted(_KNOWN_IDENTITY_NAMES, key=len, reverse=True)
-                     if manifest_bytes.count(name) == 1), None)
-    if old_name is None:
-        raise RuntimeError("Bundled base resource APK has an unexpected version name.")
-    new_name = f"1.4.2-recompv{target_code - 100}".encode("utf-16le")
-    if version_code:
-        # Explicit advance: only rewrite the pooled string when its UTF-16LE length
-        # is unchanged; a longer name would shift every following AXML entry.
-        patched = manifest_bytes.replace(old_name, new_name) if len(new_name) == len(old_name) else manifest_bytes
-    else:
-        # Legacy default (v1/v15 -> v16): unconditional replace, matching the shipped
-        # base-resource behavior byte for byte.
-        patched = manifest_bytes.replace(old_name, "1.4.2-recompv16".encode("utf-16le"))
-    old_code = next((b"\x08\x00\x00\x10" + struct.pack("<I", code)
-                     for code in _KNOWN_IDENTITY_CODES
-                     if patched.count(b"\x08\x00\x00\x10" + struct.pack("<I", code)) == 1), None)
-    if old_code is None:
-        raise RuntimeError("Bundled base resource APK has an unexpected version code.")
-    return patched.replace(old_code, b"\x08\x00\x00\x10" + struct.pack("<I", target_code))
+def _checked_base_resources(base_res_bytes: bytes, text310: bool = False, version_code=None) -> bytes:
+    """Check the compiled resources before advancing only the fixed-width versionCode."""
+    with zipfile.ZipFile(io.BytesIO(base_res_bytes)) as base:
+        manifest = base.read("AndroidManifest.xml")
+        if (base.namelist().count("AndroidManifest.xml") != 1
+                or base.getinfo("resources.arsc").file_size == 0
+                or manifest[:4] != b"\x03\x00\x08\x00"
+                or int.from_bytes(manifest[4:8], "little") != len(manifest)
+                or any((s + "\0").encode("utf-16le") not in manifest for s in
+                       ("org.gosrecomp.android", "1.4.2-recompv20", "org.gosrecomp.bootstrap.SaveActivity"))
+                or b"\x08\x00\x00\x10\x78\x00\x00\x00" not in manifest
+                or b"\x08\x00\x00\x11" + struct.pack("<I", 0x30001 if text310 else 0x30000) not in manifest):
+            raise RuntimeError("Game resources are outdated. Update the builder and try again.")
+        if version_code is None or version_code == 120:
+            return base_res_bytes
+        if type(version_code) is not int or not 120 < version_code <= 0x7fffffff:
+            raise ValueError("Invalid Android version code")
+        marker = b"\x08\x00\x00\x10" + struct.pack("<I", 120)
+        if manifest.count(marker) != 1:
+            raise RuntimeError("Ambiguous game version code")
+        updated = manifest.replace(marker, marker[:4] + struct.pack("<I", version_code))
+        output = io.BytesIO()
+        with zipfile.ZipFile(output, "w") as dest:
+            for info in base.infolist():
+                data = updated if info.filename == "AndroidManifest.xml" else base.read(info)
+                dest.writestr(info, data)
+        return output.getvalue()
 
 
 def build_from_ipa(
@@ -648,8 +628,25 @@ def build_from_ipa(
     work_dir: str,
     out_unsigned_apk: str,
     progress_cb=None,
+    skip_startup_splash: bool = False,
+    text310: bool = False,
+    skip_opening_video: bool = False,
     version_code=None,
 ) -> str:
+    # Activity recreation can start another worker in the same interpreter.
+    with _build_lock:
+        msl = convert_shaders_gles3.msl2gles3
+        previous = msl.TMP_ES31
+        try:
+            msl.TMP_ES31 = text310 is True
+            return _build(ipa_path, runtime_zip_path, work_dir, out_unsigned_apk,
+                          progress_cb, skip_startup_splash, skip_opening_video, version_code)
+        finally:
+            msl.TMP_ES31 = previous
+
+
+def _build(ipa_path, runtime_zip_path, work_dir, out_unsigned_apk, progress_cb,
+           skip_startup_splash, skip_opening_video, version_code=None):
     def report(frac: float, msg: str) -> None:
         if progress_cb is not None:
             try:
@@ -673,8 +670,9 @@ def build_from_ipa(
 
     with zipfile.ZipFile(runtime_zip_path, "r") as zrt:
         vda_template = zrt.read("vda_16003.assets")
-        base_res_bytes = _patch_base_resource_identity(
-            zrt.read("base_res.apk"), version_code=version_code)
+        text310 = convert_shaders_gles3.msl2gles3.TMP_ES31
+        base = "base_res_es31.apk" if text310 else "base_res.apk"
+        base_res_bytes = _checked_base_resources(zrt.read(base), text310, version_code)
 
         data_src = app_dir / "Data"
         raw_ab_src = data_src / "Raw" / "ab"
@@ -788,26 +786,7 @@ def build_from_ipa(
                 zout.writestr(_aligned_zipinfo(zout, arc, align=4), p.read_bytes())
 
             movie_dir = app_dir / "Data" / "Raw" / "Movie"
-            if movie_dir.is_dir():
-                for mp in sorted(movie_dir.rglob("*")):
-                    if not mp.is_file():
-                        continue
-                    rel_movie = "Movie/" + mp.relative_to(movie_dir).as_posix()
-                    # Only the AppleLogo clips play before the external payload cache is mounted.
-                    # Keep that small startup family direct;
-                    # campaign movies stay in the verified payload once mounted,
-                    # avoiding hundreds of megabytes of duplicate MP4 data.
-                    if rel_movie.startswith(STARTUP_MOVIE_PREFIX):
-                        zout.writestr(_aligned_zipinfo(zout, "assets/" + rel_movie, align=4), mp.read_bytes())
-                    info = _aligned_zipinfo(zout, "assets/gos-payload/" + rel_movie, align=4)
-                    h = hashlib.sha256()
-                    sz = 0
-                    with mp.open("rb") as src_f, zout.open(info, "w") as dst_f:
-                        for chunk in iter(lambda: src_f.read(1024 * 1024), b""):
-                            h.update(chunk)
-                            sz += len(chunk)
-                            dst_f.write(chunk)
-                    rows.append(f"{h.hexdigest()}\t{sz}\t{rel_movie}")
+            write_movies(zout, movie_dir, rows, skip_startup_splash, skip_opening_video)
 
             payload_sources: list[tuple[str, Path, int]] = [("UnityFramework", fw, zipfile.ZIP_DEFLATED)]
             for ab_p in sorted(ab_out.rglob("*")):

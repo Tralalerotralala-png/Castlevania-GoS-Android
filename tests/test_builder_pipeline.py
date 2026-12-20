@@ -5,6 +5,7 @@ import importlib.util
 import io
 from pathlib import Path
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -25,6 +26,77 @@ def _load_module(name: str, path: Path):
 
 
 class BuilderPipelineTests(unittest.TestCase):
+    def test_android_per_build_text_mode_never_leaks(self):
+        from unittest.mock import patch
+        sys.path.insert(0, str(ANDROID_PY))
+        try:
+            builder = _load_module("text_target", ANDROID_PY / "gos_android_ondevice.py")
+            msl = builder.convert_shaders_gles3.msl2gles3
+            previous = msl.TMP_ES31
+            with patch.object(builder, "_build", side_effect=lambda *args: msl.TMP_ES31):
+                for value in (True, False, None, "true", 1, True):
+                    self.assertIs(builder.build_from_ipa("", "", "", "", text310=value), value is True)
+                    self.assertIs(msl.TMP_ES31, previous)
+            with patch.object(builder, "_build", side_effect=RuntimeError), self.assertRaises(RuntimeError):
+                builder.build_from_ipa("", "", "", "", text310=not previous)
+            self.assertIs(msl.TMP_ES31, previous)
+        finally:
+            sys.path.remove(str(ANDROID_PY))
+
+    def test_tmp_sampler_serialization_and_cold_warm_cache_parity(self):
+        outputs = []
+        for target in ("windows", "android"):
+            result = subprocess.run(
+                [sys.executable, str(REPO / "tests/tmp_sampler_fixture.py"), target],
+                cwd=REPO, capture_output=True, text=True, timeout=60)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            outputs.append(result.stdout.strip().splitlines()[-2:])
+        self.assertEqual(len(outputs[0]), 2)
+        self.assertEqual(*outputs)
+
+    def test_player_component_keeps_original_launch_name(self):
+        from unittest.mock import patch
+        from xml.etree import ElementTree as ET
+        ns = "{http://schemas.android.com/apk/res/android}"
+        old = "com.unity3d.player.UnityPlayerActivity"
+        new = "org.gosrecomp.bootstrap.GamePlayerActivity"
+        builder = _load_module("player_manifest", WIN_BUILDER)
+        for adapter in (False, True):
+            with self.subTest(adapter=adapter), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                for tool in ("build-tools/aapt2.exe", "android-30/android.jar"):
+                    path = root / "tools" / tool
+                    path.parent.mkdir(parents=True)
+                    path.touch()
+                with zipfile.ZipFile(io.BytesIO(), "w") as runtime, patch.object(builder, "_run"):
+                    runtime.writestr("classes.dex", b"Lorg/gosrecomp/bootstrap/GamePlayerActivity;" if adapter else b"legacy")
+                    builder._build_base_resources(root, runtime, root, builder.PUBLIC_PACKAGE,
+                                                  builder.SUPPORTED_PROFILE, root, "117", "test")
+                app = ET.parse(root / "AndroidManifest.xml").find("application")
+                names = [a.get(ns + "name") for a in app.findall("activity")]
+                self.assertIn(new if adapter else old, names)
+                aliases = app.findall("activity-alias")
+                self.assertEqual(len(aliases), int(adapter))
+                if adapter:
+                    self.assertEqual(aliases[0].get(ns + "name"), old)
+                    self.assertEqual(aliases[0].get(ns + "targetActivity"), new)
+                    self.assertEqual(aliases[0].get(ns + "exported"), "false")
+
+    def test_android_template_rejects_overridden_or_missing_icons(self):
+        from unittest.mock import patch
+        with patch.dict(sys.modules, {"gos_builder": _load_module("gos_for_icons", WIN_BUILDER)}):
+            template = _load_module("android_template", WIN_BUILDER.with_name("android_template.py"))
+        with zipfile.ZipFile(io.BytesIO(), "w") as apk:
+            for density in ("mdpi", "hdpi", "xhdpi", "xxhdpi"):
+                apk.writestr(f"res/mipmap-{density}-v4/app_icon.png", b"icon")
+            with self.assertRaisesRegex(ValueError, "xxxhdpi"):
+                template.verify_icons(apk)
+            apk.writestr("res/mipmap-xxxhdpi-v4/app_icon.png", b"icon")
+            template.verify_icons(apk)
+            apk.writestr("res/mipmap-anydpi-v26/app_icon.xml", b"override")
+            with self.assertRaisesRegex(ValueError, "overrides"):
+                template.verify_icons(apk)
+
     def test_runtime_serialized_files_use_seekable_zip_entries(self):
         for path in (WIN_BUILDER, ANDROID_PY / "gos_android_ondevice.py"):
             module = _load_module(path.stem + "_storage", path)
@@ -53,12 +125,126 @@ class BuilderPipelineTests(unittest.TestCase):
             ondev.FRAMEWORK_SHA256_ALIASES,
         )
 
-    def test_all_startup_movies_are_available_in_direct_asset_namespace(self):
-        for path in (WIN_BUILDER, ANDROID_PY / "gos_android_ondevice.py"):
-            source = path.read_text(encoding="utf-8")
-            self.assertIn('"assets/" + rel_movie', source)
-            self.assertIn('rel_movie.startswith(STARTUP_MOVIE_PREFIX)', source)
-            self.assertIn("external payload cache is mounted", source)
+    def test_movie_toggle_and_boot_policy(self):
+        import hashlib
+        from unittest.mock import patch
+        with patch.object(sys, "path", [str(ANDROID_PY), *sys.path]):
+            windows = _load_module("windows_movies", WIN_BUILDER)
+            android = _load_module("android_movies", ANDROID_PY / "gos_android_ondevice.py")
+            from startup_movie import SKIP_CLIP
+        for builder in (windows, android):
+            with self.subTest(builder=builder.__name__), tempfile.TemporaryDirectory() as d:
+                root = Path(d)
+                src, dst = root / "source", root / "boot.config"
+                src.write_text("hdr-display-enabled=1\nandroidRenderOutsideSafeArea=0\ngc-max-time-slice=9\nother=1")
+                builder._patch_boot_config(src, dst)
+                self.assertCountEqual(dst.read_text().splitlines(), [
+                    "androidRenderOutsideSafeArea=1", "hdr-display-enabled=0",
+                    "gc-max-time-slice=3", "androidStartInFullscreen=1", "other=1"])
+                movies = root / "Movie"
+                logos = [f"AppleLogo/lang/mv_splash_{i}.mp4" for i in range(9)]
+                originals = logos + ["Opening.mp4", "Lucy.mp4", "Monologue_en.mp4",
+                                     "Monologue_jp.mp4", "AppleLogo/other.mp4"]
+                for name in originals:
+                    p = movies / name
+                    p.parent.mkdir(parents=True, exist_ok=True)
+                    p.write_bytes(name.encode())
+                indexes = []
+                for args in ((), (True,), (False, True), (True, True), (False,)):
+                    buf, rows = io.BytesIO(), []
+                    with zipfile.ZipFile(buf, "w") as out:
+                        builder.write_movies(out, movies, rows, *args)
+                    indexes.append(rows)
+                    self.assertEqual(len(rows), len(originals))
+                    with zipfile.ZipFile(buf) as apk:
+                        for name in originals:
+                            replace = ((args and args[0] and name in logos) or
+                                       (len(args) == 2 and args[1] and name == "Opening.mp4"))
+                            expected = SKIP_CLIP if replace else name.encode()
+                            self.assertIn(f"{hashlib.sha256(expected).hexdigest()}\t{len(expected)}\tMovie/{name}", rows)
+                            direct = name.startswith("AppleLogo/") or name == "Opening.mp4"
+                            self.assertEqual(apk.namelist().count("assets/Movie/" + name), int(direct))
+                            for prefix in ["assets/gos-payload/"] + (["assets/"] if direct else []):
+                                info = apk.getinfo(prefix + "Movie/" + name)
+                                self.assertEqual(apk.read(info), expected)
+                                self.assertEqual(info.compress_type, zipfile.ZIP_STORED)
+                                off = info.header_offset
+                                nl, xl = struct.unpack_from("<HH", buf.getvalue(), off + 26)
+                                self.assertEqual((off + 30 + nl + xl) % 4, 0)
+                self.assertEqual(indexes[0], indexes[-1])
+                self.assertEqual(len(set(indexes[0]) - set(indexes[1])), 9)
+                self.assertEqual(len(set(indexes[0]) - set(indexes[2])), 1)
+                self.assertEqual(len(set(indexes[0]) - set(indexes[3])), 10)
+                with self.assertRaises(ValueError):
+                    builder.write_movies(None, movies, [], False, "false")
+                (movies / "Opening.mp4").unlink()
+                with self.assertRaisesRegex(ValueError, "Opening"):
+                    builder.write_movies(None, movies, [], False, True)
+                (movies / logos[0]).unlink()
+                with self.assertRaises(ValueError):
+                    builder.write_movies(None, movies, [], True)
+
+    def test_opening_flag_reaches_both_builders_without_changing_text_or_logo_choice(self):
+        import json
+        from unittest.mock import patch
+        with patch.object(sys, "path", [str(ANDROID_PY), *sys.path]):
+            windows = _load_module("opening_windows", WIN_BUILDER)
+            android = _load_module("opening_android", ANDROID_PY / "gos_android_ondevice.py")
+        with patch.object(android, "_build") as build:
+            android.build_from_ipa("app", "rt", "work", "apk", None, False, False, True)
+            build.assert_called_once_with("app", "rt", "work", "apk", None, False, True, None)
+            android.build_from_ipa("app", "rt", "work", "apk", None, False, True, version_code=121)
+            self.assertEqual(build.call_args.args[-2:], (False, 121))
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            request, result = root / "request.json", root / "result.json"
+            request.write_text(json.dumps({k: "test" for k in (
+                "request_id", "output_kind", "package_id", "donor_archive_sha256",
+                "framework_sha256", "metadata_sha256")}))
+            apk = root / "test.apk"
+            apk.write_bytes(b"test")
+            argv = ["builder", "--request", str(request), "--result", str(result), "--skip-opening-video"]
+            with patch.object(sys, "argv", argv), patch.object(windows, "build_apk", return_value=apk) as build:
+                self.assertEqual(windows.main(), 0)
+            self.assertIs(build.call_args.args[0]["skip_opening_video"], True)
+            receipt = json.loads(result.read_text())
+            self.assertIs(receipt["skip_opening_video"], True)
+            self.assertNotIn("skip_startup_splash", receipt)
+
+    def test_synthetic_clip_structure(self):
+        clip = _load_module("clip_helper", ANDROID_PY / "startup_movie.py").SKIP_CLIP
+
+        def members(data):
+            while data:
+                size, kind = struct.unpack_from(">I4s", data)
+                self.assertTrue(8 <= size <= len(data))
+                yield kind, data[8:size]
+                data = data[size:]
+
+        def boxes(data):
+            return dict(members(data))
+
+        self.assertTrue(1024 <= len(clip) <= 4096)
+        top = boxes(clip)
+        self.assertTrue(top[b"mdat"])
+        self.assertEqual(top[b"ftyp"][:4], b"isom")
+        self.assertLess(list(top).index(b"moov"), list(top).index(b"mdat"))
+        tracks = [boxes(boxes(track)[b"mdia"]) for kind, track in members(top[b"moov"])
+                  if kind == b"trak"]
+        self.assertCountEqual([t[b"hdlr"][8:12] for t in tracks], [b"vide", b"soun"])
+        media, audio = sorted(tracks, key=lambda t: t[b"hdlr"][8:12] != b"vide")
+        scale, ticks = struct.unpack_from(">II", media[b"mdhd"], 12)
+        self.assertAlmostEqual(ticks / scale, 0.5)
+        table = boxes(boxes(media[b"minf"])[b"stbl"])
+        self.assertEqual(struct.unpack_from(">I", table[b"stsz"], 8)[0], 15)
+        video = boxes(table[b"stsd"][8:])[b"avc1"]
+        self.assertEqual(struct.unpack_from(">HH", video, 24), (512, 288))
+        self.assertEqual(boxes(video[78:])[b"avcC"][1], 66)
+        sound = boxes(boxes(audio[b"minf"])[b"stbl"])
+        aac = boxes(sound[b"stsd"][8:])[b"mp4a"]
+        self.assertEqual(struct.unpack_from(">H", aac, 16)[0], 2)
+        self.assertEqual(struct.unpack_from(">I", aac, 24)[0], 48000 << 16)
+        self.assertGreater(struct.unpack_from(">I", sound[b"stsz"], 8)[0], 1)
 
     def test_android_builder_aliases_button_a_to_unity_submit(self):
         for path in (WIN_BUILDER, ANDROID_PY / "gos_android_ondevice.py"):
@@ -105,21 +291,27 @@ class BuilderPipelineTests(unittest.TestCase):
         status = ondev.self_check()
         self.assertTrue(status.startswith("ok UnityPy="), status)
 
-        manifest = (
-            "1.4.2-recompv1".encode("utf-16le")
-            + b"\x08\x00\x00\x10\x65\x00\x00\x00"
-        )
-        nested = io.BytesIO()
-        with zipfile.ZipFile(nested, "w") as base:
-            base.writestr("AndroidManifest.xml", manifest)
-        patched = ondev._patch_base_resource_identity(nested.getvalue())
-        with zipfile.ZipFile(io.BytesIO(patched)) as base:
-            result = base.read("AndroidManifest.xml")
-        self.assertIn("1.4.2-recompv16".encode("utf-16le"), result)
-        self.assertIn(b"\x08\x00\x00\x10\x74\x00\x00\x00", result)
-        prior = "1.4.2-recompv15".encode("utf-16le") + b"\x08\x00\x00\x10\x73\x00\x00\x00"
-        with zipfile.ZipFile(io.BytesIO(ondev._patch_base_resource_identity(nested.getvalue()))) as base:
-            self.assertIn("1.4.2-recompv16".encode("utf-16le"), base.read("AndroidManifest.xml"))
+        def resources(version, es=0x30000):
+            data = ("org.gosrecomp.android\0org.gosrecomp.bootstrap.SaveActivity\0" +
+                    version + "\0").encode("utf-16le") + b"\x08\x00\x00\x10\x78\x00\x00\x00"
+            data += b"\x08\x00\x00\x11" + struct.pack("<I", es)
+            nested = io.BytesIO()
+            with zipfile.ZipFile(nested, "w") as base:
+                base.writestr("AndroidManifest.xml", struct.pack("<II", 0x80003, len(data)+8) + data)
+                base.writestr("resources.arsc", b"table")
+            return nested.getvalue()
+
+        for version in ("1.4.2-recompv1", "1.4.2-recompv15", "1.4.2-recompv16", "1.4.2-recompv17", "1.4.2-recompv18", "1.4.2-recompv19", "1.4.2-recompv200"):
+            with self.assertRaises(RuntimeError):
+                ondev._checked_base_resources(resources(version))
+        current = resources("1.4.2-recompv20")
+        upgraded = resources("1.4.2-recompv20", 0x30001)
+        self.assertEqual(ondev._checked_base_resources(upgraded, True), upgraded)
+        with self.assertRaises(RuntimeError):
+            ondev._checked_base_resources(upgraded)
+        with self.assertRaises(RuntimeError):
+            ondev._checked_base_resources(current, True)
+        self.assertEqual(ondev._checked_base_resources(current), current)
 
         with tempfile.TemporaryDirectory() as td:
             out_zip = Path(td) / "aligned.apk"
@@ -255,6 +447,14 @@ class BuilderPipelineTests(unittest.TestCase):
 
         with self.assertRaises(msl2gles3.Unsupported):
             msl2gles3._rewrite_exprs("tex.sample(sampler)")
+
+    def test_msl2gles3_enables_runtime_patchable_uniform_locations(self):
+        for rel in (REPO / "tools" / "shaders" / "msl2gles3.py", ANDROID_PY / "msl2gles3.py"):
+            src = rel.read_text(encoding="utf-8")
+            self.assertIn("#define UNITY_SUPPORTS_UNIFORM_LOCATION 1", src)
+            self.assertIn("#if UNITY_SUPPORTS_UNIFORM_LOCATION && __VERSION__ >= 310", src)
+            self.assertIn("#define UNITY_LOCATION(x) layout(location = x)", src)
+            self.assertIn("#define HLSLCC_ENABLE_UNIFORM_BUFFERS 1", src)
 
 
 if __name__ == "__main__":

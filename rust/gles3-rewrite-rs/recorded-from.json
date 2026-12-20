@@ -1,0 +1,48 @@
+{
+  "unit": "tools/shaders/gles3_rewrite.py",
+  "files": 2,
+  "fingerprint": "2297efeee6105015",
+  "file_sha256": {
+    "tools/shaders/gles3_rewrite.py": "894f97e8a14c49f383fde24bc4161a10c36c363e033a5cbbc7f974450e8e6e25",
+    "tools/shaders/msl2hlsl.py": "570d027b69c538f47ee9cbcc1cc666e0ec00bc38c781f2305582ff4d83a6f0a2"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 1889,
+  "cases_hash": "d4a444a445152500",
+  "coverage": {
+    "lines": 312,
+    "reached": 304,
+    "files": [
+      {
+        "file": "tools/shaders/gles3_rewrite.py",
+        "lines": 312,
+        "reached": 304,
+        "missed": "191, 193-195, 207, 209-211"
+      }
+    ]
+  },
+  "generated": 1889,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.10"
+  }
+}
