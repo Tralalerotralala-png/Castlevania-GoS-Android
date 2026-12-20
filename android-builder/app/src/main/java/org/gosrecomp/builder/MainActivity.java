@@ -337,13 +337,28 @@ public class MainActivity extends Activity {
                     statusLabel.setText(message);
                 });
 
+                // Every generation must carry a higher versionCode than the installed one,
+                // or OEM installers refuse to replace it and users have to uninstall first (#17).
+                int nextVersionCode = 120;
+                try {
+                    PackageInfo installed = getPackageManager().getPackageInfo(GAME, 0);
+                    long installedCode = Build.VERSION.SDK_INT >= 28
+                            ? installed.getLongVersionCode() : installed.versionCode;
+                    if (installedCode >= Integer.MAX_VALUE) {
+                        throw new IllegalStateException("Installed version exceeds the supported upgrade range");
+                    }
+                    nextVersionCode = Math.max(nextVersionCode, (int) installedCode + 1);
+                } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+                    // Fresh install; the default identity is fine.
+                }
+
                 mod.callAttr(
                         "build_from_ipa",
                         donorCopy.getAbsolutePath(),
                         runtimeFile.getAbsolutePath(),
                         new File(getFilesDir(), "work").getAbsolutePath(),
                         unsignedApk.getAbsolutePath(),
-                        cb, skipStartupSplash, text310, skipOpeningVideo
+                        cb, skipStartupSplash, text310, skipOpeningVideo, nextVersionCode
                 );
 
                 if (deleteDonorCopy) {
@@ -410,7 +425,7 @@ public class MainActivity extends Activity {
     }
 
     private static boolean isCurrentGame(PackageInfo info) {
-        return info != null && GAME.equals(info.packageName) && info.versionCode == 120
+        return info != null && GAME.equals(info.packageName) && info.versionCode >= 120
                 && "1.4.2-recompv20".equals(info.versionName);
     }
 

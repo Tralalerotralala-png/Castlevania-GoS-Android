@@ -192,9 +192,9 @@ class BuilderPipelineTests(unittest.TestCase):
             android = _load_module("opening_android", ANDROID_PY / "gos_android_ondevice.py")
         with patch.object(android, "_build") as build:
             android.build_from_ipa("app", "rt", "work", "apk", None, False, False, True)
-            build.assert_called_once_with("app", "rt", "work", "apk", None, False, True)
-            android.build_from_ipa("app", "rt", "work", "apk", None, False, True)
-            self.assertFalse(build.call_args.args[-1])
+            build.assert_called_once_with("app", "rt", "work", "apk", None, False, True, None)
+            android.build_from_ipa("app", "rt", "work", "apk", None, False, True, version_code=121)
+            self.assertEqual(build.call_args.args[-2:], (False, 121))
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             request, result = root / "request.json", root / "result.json"

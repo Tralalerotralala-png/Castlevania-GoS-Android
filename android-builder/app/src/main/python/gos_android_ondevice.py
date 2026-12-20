@@ -593,8 +593,8 @@ def _aligned_zipinfo(zout: zipfile.ZipFile, arcname: str, align: int = 4) -> zip
     return info
 
 
-def _checked_base_resources(base_res_bytes: bytes, text310: bool = False) -> bytes:
-    """Use aapt2's compiled game manifest verbatim. Never resize binary XML strings."""
+def _checked_base_resources(base_res_bytes: bytes, text310: bool = False, version_code=None) -> bytes:
+    """Check the compiled resources before advancing only the fixed-width versionCode."""
     with zipfile.ZipFile(io.BytesIO(base_res_bytes)) as base:
         manifest = base.read("AndroidManifest.xml")
         if (base.namelist().count("AndroidManifest.xml") != 1
@@ -606,7 +606,20 @@ def _checked_base_resources(base_res_bytes: bytes, text310: bool = False) -> byt
                 or b"\x08\x00\x00\x10\x78\x00\x00\x00" not in manifest
                 or b"\x08\x00\x00\x11" + struct.pack("<I", 0x30001 if text310 else 0x30000) not in manifest):
             raise RuntimeError("Game resources are outdated. Update the builder and try again.")
-    return base_res_bytes
+        if version_code is None or version_code == 120:
+            return base_res_bytes
+        if type(version_code) is not int or not 120 < version_code <= 0x7fffffff:
+            raise ValueError("Invalid Android version code")
+        marker = b"\x08\x00\x00\x10" + struct.pack("<I", 120)
+        if manifest.count(marker) != 1:
+            raise RuntimeError("Ambiguous game version code")
+        updated = manifest.replace(marker, marker[:4] + struct.pack("<I", version_code))
+        output = io.BytesIO()
+        with zipfile.ZipFile(output, "w") as dest:
+            for info in base.infolist():
+                data = updated if info.filename == "AndroidManifest.xml" else base.read(info)
+                dest.writestr(info, data)
+        return output.getvalue()
 
 
 def build_from_ipa(
@@ -618,6 +631,7 @@ def build_from_ipa(
     skip_startup_splash: bool = False,
     text310: bool = False,
     skip_opening_video: bool = False,
+    version_code=None,
 ) -> str:
     # Activity recreation can start another worker in the same interpreter.
     with _build_lock:
@@ -626,13 +640,13 @@ def build_from_ipa(
         try:
             msl.TMP_ES31 = text310 is True
             return _build(ipa_path, runtime_zip_path, work_dir, out_unsigned_apk,
-                          progress_cb, skip_startup_splash, skip_opening_video)
+                          progress_cb, skip_startup_splash, skip_opening_video, version_code)
         finally:
             msl.TMP_ES31 = previous
 
 
 def _build(ipa_path, runtime_zip_path, work_dir, out_unsigned_apk, progress_cb,
-           skip_startup_splash, skip_opening_video):
+           skip_startup_splash, skip_opening_video, version_code=None):
     def report(frac: float, msg: str) -> None:
         if progress_cb is not None:
             try:
@@ -658,7 +672,7 @@ def _build(ipa_path, runtime_zip_path, work_dir, out_unsigned_apk, progress_cb,
         vda_template = zrt.read("vda_16003.assets")
         text310 = convert_shaders_gles3.msl2gles3.TMP_ES31
         base = "base_res_es31.apk" if text310 else "base_res.apk"
-        base_res_bytes = _checked_base_resources(zrt.read(base), text310)
+        base_res_bytes = _checked_base_resources(zrt.read(base), text310, version_code)
 
         data_src = app_dir / "Data"
         raw_ab_src = data_src / "Raw" / "ab"
