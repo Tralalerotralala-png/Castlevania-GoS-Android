@@ -313,8 +313,14 @@ class SetupController:
                     self._emit("Verifying the signed APK…", "verify", 0.90)
                     signed_audit = audit_apk(signed, framework_sha256=donor.framework_sha256,
                                              metadata_sha256=donor.policy.metadata_sha256, cancelled=self._cancel)
-                    if signed_audit != audit:
+                    # Resource-table alignment is the one property zipalign is
+                    # allowed to repair between these audits; everything else must
+                    # survive signing untouched.
+                    if ({k: v for k, v in signed_audit.items() if k != "resources_arsc_aligned"}
+                            != {k: v for k, v in audit.items() if k != "resources_arsc_aligned"}):
                         raise SetupError("APK packaging properties changed during alignment or signing.")
+                    if signed_audit.get("resources_arsc_aligned") is False:
+                        raise SetupError("The stored Android resource table is not 4-byte aligned. Package installers that enforce the targetSdk >= 30 rule reject it (Recompa error -124).")
                     manifest = self._verify_signed(signed, provider, certificate,
                                                    allow_compressed_4k_align=allows_legacy_zipalign(signed_audit))
                     self._check_cancelled()

@@ -51,6 +51,7 @@ jobs:
           python3 -m unittest discover -s tests -p 'test_ios142_controller.py' -v
           python3 -m unittest discover -s tests -p 'test_read_installed_candidate.py' -v
           python3 -m unittest discover -s tests -p 'test_builder_pipeline.py' -v
+          python3 -m unittest discover -s tests -p 'test_manifest_identity_advance.py' -v
           python3 -m unittest discover -s tests -p 'test_gen_target_icall_imports.py' -v
           python3 -m unittest discover -s tools -p 'test_hud_orientation.py' -v
       - name: Standalone importer and manifest regressions (synthetic assets only)

@@ -1,5 +1,17 @@
 # Castlevania: Grimoire of Souls (Android ARM64) release notes
 
+## Unreleased
+
+- Windows builder APKs now 4-byte-align stored entries at write time, matching the on-device builder. Direct installs no longer depend on a later zipalign pass.
+- Setup rejects a signed APK whose stored `resources.arsc` is still unaligned after zipalign.
+- The Android builder install check reads signing certificates and version codes on API 28 and later.
+- Gamepad and legacy Android D-pad input now also read Unity arrow KeyCodes and HAT axes, so menus can move when the Input System D-pad stays idle.
+- The Unity activity requests a 60 Hz display mode at the current resolution when it resumes.
+
+## v1.1.10 - Android builder update for game v20
+
+Both builders produce `1.4.2-recompv20`. If v20 is already working, keep playing without rebuilding. When you rebuild, the Android builder advances the installed version code so Android can treat the new APK as an update. The Windows builder uses matching version labels.
+
 ## v1.1.9 - Startup video skip compatibility
 
 Both skip options now use a half-second blank video with silent audio to address

@@ -13,11 +13,24 @@ public final class DisplayModeHelper {
     public static int preferredDisplayModeId(Activity activity) {
         if (activity == null || Build.VERSION.SDK_INT < 23) return 0;
         Display display = activity.getWindowManager().getDefaultDisplay();
-        Display.Mode selected = display.getMode();
+        Display.Mode current = display.getMode();
+        Display.Mode selected = null;
         for (Display.Mode mode : display.getSupportedModes()) {
-            if (mode.getRefreshRate() >= 59.0f && mode.getRefreshRate() < selected.getRefreshRate()) selected = mode;
+            if (mode.getPhysicalWidth() != current.getPhysicalWidth()
+                    || mode.getPhysicalHeight() != current.getPhysicalHeight()) {
+                continue;
+            }
+            if (mode.getRefreshRate() < 59.0f) continue;
+            if (selected == null || closerToSixty(mode, selected)) selected = mode;
         }
-        return selected.getModeId();
+        return selected != null ? selected.getModeId() : current.getModeId();
+    }
+
+    private static boolean closerToSixty(Display.Mode candidate, Display.Mode selected) {
+        float candidateDelta = Math.abs(candidate.getRefreshRate() - 60.0f);
+        float selectedDelta = Math.abs(selected.getRefreshRate() - 60.0f);
+        if (candidateDelta < selectedDelta) return true;
+        return candidateDelta == selectedDelta && candidate.getRefreshRate() < selected.getRefreshRate();
     }
 
     public static void apply(Activity activity) {

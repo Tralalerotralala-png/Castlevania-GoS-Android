@@ -623,6 +623,29 @@ def _should_store(arcname: str) -> bool:
     return low.endswith(STORED_EXTS) or os.path.basename(arcname) in STORED_NAMES
 
 
+def _aligned_zipinfo(zout: zipfile.ZipFile, arcname: str, align: int = 4) -> zipfile.ZipInfo:
+    """ZipInfo for a stored entry whose data begins on an `align` boundary.
+
+    Python's zipfile never pads local headers, so a resources table written by
+    plain writestr() can land off-alignment; package installers that enforce the
+    targetSdk >= 30 rule then reject it (Recompa error -124). A zero-filled ZIP
+    extra field shifts the data start without reordering entries. The controller's
+    later zipalign pass stays idempotent over these entries, and released APKs
+    keep their alignment even when installed directly.
+    """
+    info = zipfile.ZipInfo(arcname)
+    info.compress_type = zipfile.ZIP_STORED
+    pos = zout.fp.tell()
+    name_len = len(arcname.encode("utf-8"))
+    rem = (pos + 30 + name_len) % align
+    if rem:
+        need = (align - rem) % align
+        # The extra field itself is 4 + need bytes and 4 % 4 == 0, so the padding
+        # length alone decides the final alignment.
+        info.extra = struct.pack("<HH", 0xD935, need) + (b"\x00" * need)
+    return info
+
+
 def _validate_request(req: dict) -> tuple[Path, Path]:
     if req.get("schema") != 1:
         raise ValueError("Unsupported request schema.")
@@ -750,14 +773,19 @@ def build_apk(req: dict, provider_dir: Path, progress_path: Path | None) -> Path
             for info in zbase.infolist():
                 if info.is_dir():
                     continue
-                comp = zipfile.ZIP_STORED if _should_store(info.filename) else zipfile.ZIP_DEFLATED
-                zout.writestr(info.filename, zbase.read(info.filename), compress_type=comp)
+                data = zbase.read(info.filename)
+                if _should_store(info.filename):
+                    # Keep the resource table and seek-heavy Unity files 4-byte
+                    # aligned even when this APK is installed without a later
+                    # zipalign pass (Recompa error -124 on targetSdk >= 30).
+                    zout.writestr(_aligned_zipinfo(zout, info.filename), data)
+                else:
+                    zout.writestr(info.filename, data, compress_type=zipfile.ZIP_DEFLATED)
 
             zout.writestr("classes.dex", zrt.read("classes.dex"), compress_type=zipfile.ZIP_DEFLATED)
             zout.writestr(
-                "assets/bin/Data/unity default resources",
+                _aligned_zipinfo(zout, "assets/bin/Data/unity default resources"),
                 zrt.read("unity_default_resources"),
-                compress_type=zipfile.ZIP_STORED,
             )
 
             for info in zrt.infolist():
@@ -774,7 +802,11 @@ def build_apk(req: dict, provider_dir: Path, progress_path: Path | None) -> Path
                     continue
                 rel = p.relative_to(data_out).as_posix()
                 arc = "assets/bin/Data/" + rel
-                zout.write(p, arc, compress_type=zipfile.ZIP_STORED if _should_store(arc) else zipfile.ZIP_DEFLATED)
+                if _should_store(arc):
+                    with p.open("rb") as source, zout.open(_aligned_zipinfo(zout, arc), "w") as target:
+                        shutil.copyfileobj(source, target, 1024 * 1024)
+                else:
+                    zout.write(p, arc, compress_type=zipfile.ZIP_DEFLATED)
 
             manifests = sorted(ab_out.glob("mainfilelist.*.txt"))
             sa_files = sorted(ab_out.glob("package.*.sa"))
@@ -782,7 +814,7 @@ def build_apk(req: dict, provider_dir: Path, progress_path: Path | None) -> Path
             if len(manifests) != 1 or len(sa_files) != 1 or not pkg_txt.is_file():
                 raise RuntimeError("Missing required donor ab manifest or package metadata.")
             for p in (*manifests, pkg_txt, *sa_files):
-                zout.write(p, f"assets/ab/{p.name}", compress_type=zipfile.ZIP_STORED)
+                zout.writestr(_aligned_zipinfo(zout, f"assets/ab/{p.name}"), p.read_bytes())
 
             movie_dir = app_dir / "Data" / "Raw" / "Movie"
             write_movies(zout, movie_dir, rows, skip_startup_splash, skip_opening_video)
@@ -793,8 +825,12 @@ def build_apk(req: dict, provider_dir: Path, progress_path: Path | None) -> Path
                     payload_sources.append(("ab/" + ab_p.relative_to(ab_out).as_posix(), ab_p, zipfile.ZIP_STORED))
 
             for rel_name, src_path, comp in payload_sources:
-                info = zipfile.ZipInfo("assets/gos-payload/" + rel_name)
-                info.compress_type = comp
+                arc_payload = "assets/gos-payload/" + rel_name
+                if comp == zipfile.ZIP_STORED:
+                    info = _aligned_zipinfo(zout, arc_payload)
+                else:
+                    info = zipfile.ZipInfo(arc_payload)
+                    info.compress_type = comp
                 h = hashlib.sha256()
                 sz = 0
                 with src_path.open("rb") as src_f, zout.open(info, "w") as dst_f:

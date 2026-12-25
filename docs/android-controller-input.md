@@ -1,24 +1,11 @@
 # Android controller input bridge
 
-The iOS 1.4.2 runtime uses Unity's Android activity as its input boundary. The
-release runtime forwards controller events before the normal activity dispatch:
-
-```java
-int source = event.getSource();
-if ((source & InputDevice.SOURCE_GAMEPAD) != 0
-        || (source & InputDevice.SOURCE_JOYSTICK) != 0
-        || event.getAction() == KeyEvent.ACTION_MULTIPLE) {
-    return mUnityPlayer.injectEvent(event);
-}
-return super.dispatchKeyEvent(event);
-```
-
-It also forwards `dispatchGenericMotionEvent` to `mUnityPlayer.injectEvent`
-for gamepad/joystick sources. This preserves ordinary Android navigation while
-making standard buttons (`BUTTON_A`, `BUTTON_B`, shoulders, D-pad) and axes
-visible to Unity's legacy input layer. The bridge is included in the refreshed
-`v1.1.1` runtime; it does not include copyrighted game data or controller
-profiles.
+The iOS 1.4.2 runtime uses Unity's Android activity as its input boundary.
+`GamePlayerActivity` remaps gamepad Back to Select, then lets Unity's
+`UnityPlayerActivity` dispatch keys and generic motion. Standard buttons
+(`BUTTON_A`, `BUTTON_B`, shoulders, D-pad) and axes reach Unity through that
+base activity. The optional `AndroidControllerBridge` HAT helper is present in
+bootstrap sources and is not wired into the packaged activity.
 
 ### Native mapping and button glyph fixes
 
@@ -30,7 +17,9 @@ owner-supplied iOS 1.4.2 `script.json` at
 - `gsJoystick$$NewInputDevices`: reads Unity Input System `Gamepad` controls
   (`buttonSouth`/`buttonEast`/`buttonNorth`/`buttonWest`, shoulders, triggers,
   thumbstick presses, start/select, dual sticks, D-pad) with an Android legacy
-  `Input` fallback, mirrors D-pad onto the left stick / `LSTICK_*` flags in both `m_flags` and `m_flags_default` (`GetKeyDownDefaultKeyMap` menus), calls
+  `Input` fallback. Gamepad D-pad also ORs Unity arrow KeyCodes 273-276 and HAT
+  axes 4/5 so menus still move when the Input System D-pad stays idle. The hook mirrors
+  D-pad onto the left stick / `LSTICK_*` flags in both `m_flags` and `m_flags_default` (`GetKeyDownDefaultKeyMap` menus), calls
   `callbackJoystickConnection(true)` when transitioning to connected, and notifies
   `libGCControllerBundleWrapper.so` (`_setControllerFamily`) dynamically for
   Xbox / PlayStation / Nintendo button layouts.

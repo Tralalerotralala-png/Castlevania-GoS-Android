@@ -28,7 +28,7 @@ This project brings the complete, self-contained **iOS 1.4.2** edition natively 
 
 ### Generated APK release identity
 
-Builder 1.1.9 creates game version `1.4.2-recompv20`. Rebuild and install the game to get the changes. Your iOS 1.4.2 file stays on your device.
+Builder 1.1.10 creates game version `1.4.2-recompv20`. Rebuild and install the game to get the changes. Your iOS 1.4.2 file stays on your device.
 
 If the opening movie fails to play, select **Skip opening video** before rebuilding. **Skip Apple Arcade startup splash** controls the Apple logos separately. Both options leave story movies intact.
 
@@ -41,7 +41,7 @@ If the opening movie fails to play, select **Skip opening video** before rebuild
 ### Steps
 1. **Download the Windows setup & builder package:**
    - Open the [**Releases**](../../releases) page on GitHub.
-   - Download **`GoSRecomp-Android-v1.1.9-Windows-x64.zip`** (do **not** download "Source code" unless you are a developer building from source).
+   - Download **`GoSRecomp-Android-v1.1.10-Windows-x64.zip`** (do **not** download "Source code" unless you are a developer building from source).
    - Right-click the `.zip` file -> **Extract All...** into a new, empty folder on your PC (for example, `C:\GoSSetup`). Keep `GoSSetup.exe` and the `providers` folder together in that extracted folder.
 2. **Open `GoSSetup.exe`:**
    - Double-click **`GoSSetup.exe`** inside that extracted folder.
@@ -62,7 +62,7 @@ If the opening movie fails to play, select **Skip opening video** before rebuild
 
 > **Android builder download:** Download the latest builder from the [Releases](../../releases) page.
 
-1. Download **`GoSBuilder-Android-v1.1.9-arm64.apk`** from the [**Releases**](../../releases) page directly on your phone (Android 8.0+ ARM64, ~5 GB free space recommended during conversion) and install it.
+1. Download **`GoSBuilder-Android-v1.1.10-arm64.apk`** from the [**Releases**](../../releases) page directly on your phone (Android 8.0+ ARM64, ~5 GB free space recommended during conversion) and install it.
 2. Open **GoSRecomp Builder**, tap **1. Select iOS 1.4.2 .ipa**, and pick your unmodified **iOS 1.4.2** `.ipa` file.
 3. Tap **2. Build GoSRecomp.apk**. The builder checks your phone automatically, chooses the supported text mode and signs the APK locally.
 4. Tap **3. Install GoSRecomp.apk** when finished (allow "Install unknown apps" for GoSRecomp Builder if prompted).
@@ -82,8 +82,8 @@ Windows can back up older installations. Restoring and Android backups require g
 
 The story, hub, quests, in-game store, summons, roster, upgrades, and particle effects run on ARM64 Android hardware. Known items still being tracked:
 
-- **Controller support ([#2](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/2)):** Gamepad Info labels, common controller layouts, D-pad/stick input, gameplay controls, and remapping are supported. More controller models still need testing.
-- **Startup video playback:** Startup movies are now emitted into both the direct APK asset namespace and the verified external payload namespace. Devices that still report the video dialog should include the device model and Android media codec details in an issue.
+- **Controller support:** Gamepad Info labels, common controller layouts, D-pad/stick input, gameplay controls, and remapping are supported. Menu D-pad on pads that expose a Gamepad with idle D-pad controls still needs a rebuilt game after the next runtime refresh. More controller models still need testing. See [#35](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/35).
+- **Startup video playback:** Startup movies are now emitted into both the direct APK asset namespace and the verified external payload namespace. Devices that still report the video dialog should include the device model and Android media codec details in an issue. [#33](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/33) is waiting on device confirmation of the v1.1.9 skip clips.
 - **Bluetooth audio routing:** connecting Bluetooth headphones mid-session can mute background music while sound effects continue playing. Workaround: connect Bluetooth headphones before launching the game.
 - **Wider device & late-campaign testing:** broader GPU/Android coverage and late-campaign regression checks remain ongoing.
 

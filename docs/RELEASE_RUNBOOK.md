@@ -49,7 +49,7 @@ Run these checks against a **clean temporary extraction directory** created dire
 Run these checks against the **final signed APK**:
 
 1. **APK signature & packaging checks:**
-   - Generate the Android template with `python tools/builder/android_template.py <providers> 118 1.4.2-recompv18 base_res.apk` for this version. Use a desktop provider with no donor files. Repeat with `base_res_es31.apk --text-es31`. Put both outputs at the root of the Android runtime ZIP. Verify GLES requirements 0x30000 and 0x30001 respectively. Compare its compiled manifest and resource table with the Windows game APK. The phone replaces all five launcher PNGs during conversion. An adaptive XML icon would override them on Android 8 and later.
+   - Generate the Android template with `python tools/builder/android_template.py <providers> 120 1.4.2-recompv20 base_res.apk` for this version. Use a desktop provider with no donor files. Repeat with `base_res_es31.apk --text-es31`. Put both outputs at the root of the Android runtime ZIP. Verify GLES requirements 0x30000 and 0x30001 respectively. Compare its compiled manifest and resource table with the Windows game APK. The phone replaces all five launcher PNGs during conversion. An adaptive XML icon would override them on Android 8 and later.
    - Open the packaged `assets/runtime/android-runtime.zip` and verify that its `base_res.apk` contains a compiled `AndroidManifest.xml` and `resources.arsc`. Check the game version in that manifest before running the full donor conversion.
    - Use a local, fully downloaded copy of the donor for timed testing. Finish file transfers and other builds before timing launch.
    - `apksigner verify --print-certs <apk>` exits `0` (`CN=GoSRecomp Builder`).
