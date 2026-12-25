@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.Signature;
+import android.content.pm.SigningInfo;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -248,7 +250,7 @@ public class MainActivity extends Activity {
 
     private void checkBuiltApk() {
         File candidate = outputApkPath();
-        PackageInfo info = getPackageManager().getPackageArchiveInfo(candidate.getPath(), 0);
+        PackageInfo info = archiveInfo(getPackageManager(), candidate.getPath());
         if (isCurrentGame(info)) {
             builtApkFile = candidate;
             installButton.setEnabled(true);
@@ -425,8 +427,35 @@ public class MainActivity extends Activity {
     }
 
     private static boolean isCurrentGame(PackageInfo info) {
-        return info != null && GAME.equals(info.packageName) && info.versionCode >= 120
+        return info != null && GAME.equals(info.packageName) && versionCode(info) >= 120
                 && "1.4.2-recompv20".equals(info.versionName);
+    }
+
+    private static long versionCode(PackageInfo info) {
+        return Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+    }
+
+    private static PackageInfo archiveInfo(PackageManager pm, String path) {
+        PackageInfo info = pm.getPackageArchiveInfo(path, 0);
+        if (info != null && info.applicationInfo != null) {
+            info.applicationInfo.sourceDir = path;
+            info.applicationInfo.publicSourceDir = path;
+        }
+        return info;
+    }
+
+    private static byte[] installedSigner(PackageManager pm) throws PackageManager.NameNotFoundException {
+        if (Build.VERSION.SDK_INT >= 28) {
+            PackageInfo installed = pm.getPackageInfo(GAME, PackageManager.GET_SIGNING_CERTIFICATES);
+            SigningInfo signing = installed.signingInfo;
+            if (signing == null) return null;
+            Signature[] signatures = signing.getApkContentsSigners();
+            if (signatures == null || signatures.length != 1) return null;
+            return signatures[0].toByteArray();
+        }
+        PackageInfo installed = pm.getPackageInfo(GAME, PackageManager.GET_SIGNATURES);
+        if (installed.signatures == null || installed.signatures.length != 1) return null;
+        return installed.signatures[0].toByteArray();
     }
 
     private void installBuiltApk() {
@@ -436,16 +465,16 @@ public class MainActivity extends Activity {
         executor.execute(() -> {
             try {
                 PackageManager pm = getPackageManager();
-                PackageInfo next = pm.getPackageArchiveInfo(builtApkFile.getPath(), 0);
+                PackageInfo next = archiveInfo(pm, builtApkFile.getPath());
                 if (!isCurrentGame(next)) throw new IllegalStateException("Rebuild the game with this builder first.");
                 byte[] signer = LocalApkSigner.verify(this, builtApkFile);
                 try {
-                    PackageInfo installed = pm.getPackageInfo(GAME, PackageManager.GET_SIGNATURES);
-                    if (installed.signatures == null || installed.signatures.length != 1 ||
-                            !java.util.Arrays.equals(signer, installed.signatures[0].toByteArray())) {
+                    byte[] installedSigner = installedSigner(pm);
+                    if (installedSigner == null || !java.util.Arrays.equals(signer, installedSigner)) {
                         throw new IllegalStateException("This game uses another signing key. Use the original builder and device. Back up saves before switching. Do not uninstall.");
                     }
-                    if (installed.versionCode > next.versionCode)
+                    PackageInfo installed = pm.getPackageInfo(GAME, 0);
+                    if (versionCode(installed) > versionCode(next))
                         throw new IllegalStateException("A newer game is installed. Downgrade stopped.");
                 } catch (PackageManager.NameNotFoundException freshInstall) {
                     // No existing installation.

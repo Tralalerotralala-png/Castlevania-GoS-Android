@@ -273,6 +273,16 @@ void UpdateStandardPad(void* joystick) {
         Il2CppObject* dpad = Child(device, "dpad");
         p[DPAD_U] = Pressed(Child(dpad, "up")); p[DPAD_R] = Pressed(Child(dpad, "right"));
         p[DPAD_D] = Pressed(Child(dpad, "down")); p[DPAD_L] = Pressed(Child(dpad, "left"));
+        // Some Android pads expose a Gamepad whose D-pad stays idle while HAT
+        // axes or DPAD keycodes still move. Merge those so menus keep working.
+        p[DPAD_U] = p[DPAD_U] || LegacyKey(19);
+        p[DPAD_D] = p[DPAD_D] || LegacyKey(20);
+        p[DPAD_L] = p[DPAD_L] || LegacyKey(21);
+        p[DPAD_R] = p[DPAD_R] || LegacyKey(22);
+        float hat_x = LegacyAxis(joystick, 4);
+        float hat_y = -LegacyAxis(joystick, 5);
+        p[DPAD_R] = p[DPAD_R] || hat_x > .5f; p[DPAD_L] = p[DPAD_L] || hat_x < -.5f;
+        p[DPAD_U] = p[DPAD_U] || hat_y > .5f; p[DPAD_D] = p[DPAD_D] || hat_y < -.5f;
         p[24] = p[8]; p[25] = p[9];
         g_pad.active = true;
         MarkConnected(joystick);
@@ -306,8 +316,8 @@ void UpdateStandardPad(void* joystick) {
         p[17] = LegacyKey(339);  // BUTTON_R3
         p[18] = LegacyKey(340);  // PAUSE
         p[19] = LegacyKey(341);  // BACK
-        p[DPAD_U] = dpad_y > .5f;  p[DPAD_R] = dpad_x > .5f;
-        p[DPAD_D] = dpad_y < -.5f; p[DPAD_L] = dpad_x < -.5f;
+        p[DPAD_U] = dpad_y > .5f || LegacyKey(19);  p[DPAD_R] = dpad_x > .5f || LegacyKey(22);
+        p[DPAD_D] = dpad_y < -.5f || LegacyKey(20); p[DPAD_L] = dpad_x < -.5f || LegacyKey(21);
         p[24] = p[8]; p[25] = p[9];
         g_pad.active = true;
         MarkConnected(joystick);

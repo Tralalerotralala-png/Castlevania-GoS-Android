@@ -385,6 +385,18 @@ class PackageTests(unittest.TestCase):
         report = self.audit()
         self.assertEqual(report["payload_files"], 2)
         self.assertTrue(report["elf_16k_compatible"])
+        self.assertIsNone(report["resources_arsc_aligned"])
+
+    def test_compressed_resources_table_is_rejected(self):
+        synthetic_apk(self.apk, native_align=16384)
+        with zipfile.ZipFile(self.apk) as archive:
+            members = [(info.filename, archive.read(info), info.compress_type) for info in archive.infolist()]
+        with zipfile.ZipFile(self.apk, "w") as archive:
+            for name, data, compress in members:
+                archive.writestr(name, data, compress_type=compress)
+            archive.writestr("resources.arsc", b"table", compress_type=zipfile.ZIP_DEFLATED)
+        with self.assertRaises(SetupError):
+            self.audit()
 
     def test_corruption_and_diagnostic_outputs_rejected(self):
         for options in ({"corrupt": True}, {"omit": [INDEX]}, {"omit": [METADATA]}, {"omit": ["lib/arm64-v8a/libil2cpp.so"]}):

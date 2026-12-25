@@ -2,6 +2,7 @@
 .gradle/
 .idea/
 **/build/
+build-host/
 local.properties
 *.keystore
 *.jks

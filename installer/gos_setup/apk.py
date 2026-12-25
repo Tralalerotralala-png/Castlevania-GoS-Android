@@ -138,6 +138,17 @@ def elf_alignment(header: bytes, total_size: int) -> bool:
     return all(loads)
 
 
+def stored_entry_data_offset(path: Path, info: zipfile.ZipInfo) -> int:
+    """Return the local-header data offset. Central-directory extras can differ."""
+    with path.open("rb") as fh:
+        fh.seek(info.header_offset)
+        header = fh.read(30)
+    if len(header) < 30 or header[:4] != b"PK\x03\x04":
+        raise SetupError("The APK is unreadable or damaged.")
+    name_len, extra_len = struct.unpack_from("<HH", header, 26)
+    return info.header_offset + 30 + name_len + extra_len
+
+
 def audit_apk(path: Path, *, framework_sha256: str, metadata_sha256: str,
               cancelled=None) -> dict:
     def check_cancel():
@@ -193,6 +204,9 @@ def audit_apk(path: Path, *, framework_sha256: str, metadata_sha256: str,
                     raise SetupError("A packaged game file failed its size or checksum check.")
             if member_digest(METADATA) != metadata_sha256:
                 raise SetupError("The APK metadata differs from the authenticated original image.")
+            # Installers that enforce the targetSdk >= 30 rule require a stored
+            # resources table whose local header data starts on a 4-byte boundary.
+            arsc = entries.get("resources.arsc")
             native = {name for name in entries if name.startswith("lib/") and name.endswith(".so")}
             if any(not name.startswith("lib/arm64-v8a/") for name in native):
                 raise SetupError("The APK contains an unexpected native architecture.")
@@ -205,6 +219,8 @@ def audit_apk(path: Path, *, framework_sha256: str, metadata_sha256: str,
             return {"payload_files": len(rows), "payload_bytes": sum(r[1] for r in rows),
                     "payload_index_sha256": hashlib.sha256(index_data).hexdigest(),
                     "native_libraries": len(native), "elf_16k_compatible": compatible_16k,
+                    "resources_arsc_aligned": None if arsc is None else (
+                        stored_entry_data_offset(path, arsc) % 4 == 0),
                     "all_native_libraries_stored": all(entries[n].compress_type == zipfile.ZIP_STORED for n in native),
                     "all_native_libraries_compressed": all(entries[n].compress_type == zipfile.ZIP_DEFLATED for n in native),
                     "classification": "static package verification; gameplay not tested"}

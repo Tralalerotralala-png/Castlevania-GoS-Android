@@ -52,6 +52,8 @@ class ControllerValidatorTests(unittest.TestCase):
                 "kJoystickConnectionCb",
                 "MarkConnected",
                 "kFlagsDefault",
+                "LegacyKey(19)",
+                "LegacyAxis(joystick, 4)",
             ):
                 self.assertIn(sym, text)
             self.assertEqual(found["gsJoystick$$IsTrigger"], 0x2261858)

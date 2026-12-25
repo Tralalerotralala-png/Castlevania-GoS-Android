@@ -5,6 +5,12 @@ produces the Android ARM64 bridge, bootstrap importer, installer and clean-room
 diagnostic tools. It does not contain the original game payload, donor archive,
 translated game objects, signing keys or private Unity distribution.
 
+## v1.1.10 builder handoff
+
+Published builders display 1.1.10. Android builder code 120 produces game version
+`1.4.2-recompv20` (120). Generate both resource templates with these game values.
+Keep the v1.1.8 Windows aligner. See #33 for device feedback.
+
 ## v1.1.9 builder handoff
 
 PR #34 changes both skip options. Builder code 119 produces game version
@@ -294,13 +300,13 @@ Before changing a builder or publishing an APK, read the current `Agent Progress
 
 ## Builder identity and packaging gates
 
-- The v1.1.5 game identity is `1.4.2-recompv17` with Android `versionCode=117`. Update both builder implementations and verify the final generated APK with `aapt dump badging`.
+- The current game identity is `1.4.2-recompv20` with Android `versionCode=120`. Update both builder implementations and verify the final generated APK with `aapt dump badging`.
 - The Windows builder's default identity is in `tools/builder/gos_builder.py`. The Android builder packages a nested `base_res.apk` inside `assets/runtime/android-runtime.zip`. Patch the inner `AndroidManifest.xml`, never the outer runtime ZIP bytes. Match the longest prior identity first so `recompv1` cannot accidentally match `recompv15` and corrupt the compiled string pool.
 - The Android runtime base must be the game resource package. A builder-shell `base_res.apk` is invalid for donor-to-game conversion. Verify its manifest package is `org.gosrecomp.android` before packaging.
 - After every builder rebuild, inspect the actual final artifacts, not only source or signatures. Run `aapt dump badging` on both generated game APKs, verify v2/v3 signatures, and open the APK with a ZIP reader.
 - Test a fresh IPA conversion with each builder. For an upgrade test, use the same signing identity as the installed v15 package, run `adb install -r`, and verify the package version plus a readable save file after launch. Never clear the game package or save directory during this check.
 - Clear only the Android builder's own cache when testing a fresh runtime. A stale `files/runtime/android-runtime.zip` can hide a broken packaged base resource.
-- Upload the exact rebuilt Windows ZIP and Android builder APK to the matching draft only after verification. Publish only after both builders have emitted valid v17 APKs and the upgrade, save and gameplay tests have passed.
+- Upload the exact rebuilt Windows ZIP and Android builder APK to the matching draft only after verification. Publish only after both builders have emitted valid v20 APKs and the upgrade, save and gameplay tests have passed.
 
 ## Startup splash checks
 
