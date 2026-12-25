@@ -121,12 +121,16 @@ class FixtureRunner:
         self.calls.append(args)
         if Path(args[0]).name == "builder.exe":
             request = strict_json(Path(args[1]))
+            self.last_request = request
+            result_splash = {key: True for key in ("skip_startup_splash", "skip_opening_video")
+                             if request.get(key) is True}
             output = Path(request["output_directory"]) / "game.apk"
             synthetic_apk(output)
             result = {"schema": 1, "request_id": request["request_id"], "kind": "game-self-contained-unsigned",
                       "package_id": request["package_id"], "donor_archive_sha256": request["donor_archive_sha256"],
                       "framework_sha256": request["framework_sha256"], "metadata_sha256": request["metadata_sha256"],
                       "apk": output.name, "sha256": sha256_file(output)}
+            result.update(result_splash)
             Path(args[2]).write_text(json.dumps(self.result_mutator(result)))
         elif "-genkeypair" in args:
             Path(args[args.index("-keystore") + 1]).write_bytes(b"synthetic key")
@@ -186,9 +190,59 @@ class SetupTests(unittest.TestCase):
         self.runner = FixtureRunner()
         self.controller._runner = self.runner
 
-    def build(self):
+    def build(self, **options):
         with patch("gos_setup.controller.shutil.disk_usage", return_value=shutil._ntuple_diskusage(10**12, 0, 10**12)):
-            return self.controller.build(self.image, self.root / "outputs", self.provider_file)
+            return self.controller.build(self.image, self.root / "outputs", self.provider_file, **options)
+
+    def test_large_apk_aligner_stages_only_verified_tools_in_a_new_provider(self):
+        with patch.object(sys, "path", [str(Path(__file__).resolve().parents[1] / "tools"), *sys.path]):
+            import stage_zipalign
+        sdk = self.root / "sdk"
+        sdk.mkdir()
+        output = self.root / "next"
+        original = self.provider_file.read_bytes()
+        for name in stage_zipalign.FILES:
+            (sdk / name).write_bytes(name.encode())
+        with self.assertRaises(ValueError):
+            stage_zipalign.stage(self.provider_file.parent, sdk, output)
+        self.assertFalse(output.exists())
+        pins = {name: sha256_file(sdk / name) for name in stage_zipalign.FILES}
+        with patch.object(stage_zipalign, "FILES", pins):
+            stage_zipalign.stage(self.provider_file.parent, sdk, output)
+            with self.assertRaises(FileExistsError):
+                stage_zipalign.stage(self.provider_file.parent, sdk, output)
+        provider = load_provider(output / "default.json")
+        self.assertEqual(provider.tool("zipalign").read_bytes(), b"zipalign.exe")
+        self.assertEqual(provider.tool("aapt2").name, "tool.exe")
+        self.assertEqual(self.provider_file.read_bytes(), original)
+        provider.tool("zipalign").with_name("libwinpthread-1.dll").write_bytes(b"changed")
+        with self.assertRaises(SetupError):
+            provider.verify()
+
+    def test_splash_opt_in_is_explicit_and_never_sticky(self):
+        self.build(skip_startup_splash=True)
+        self.assertIs(self.runner.last_request["skip_startup_splash"], True)
+        self.build()
+        self.assertNotIn("skip_startup_splash", self.runner.last_request)
+
+    def test_old_provider_cannot_silently_ignore_splash_request(self):
+        self.runner.result_mutator = lambda result: {k: v for k, v in result.items() if k != "skip_startup_splash"}
+        with self.assertRaisesRegex(SetupError, "did not confirm"):
+            self.build(skip_startup_splash=True)
+        self.assertFalse(any("sign" in call for call in self.runner.calls))
+
+    def test_opening_can_be_selected_independently_and_resets(self):
+        self.build(skip_opening_video=True)
+        self.assertIs(self.runner.last_request["skip_opening_video"], True)
+        self.assertNotIn("skip_startup_splash", self.runner.last_request)
+        self.build()
+        self.assertNotIn("skip_opening_video", self.runner.last_request)
+
+    def test_missing_opening_receipt_stops_before_signing(self):
+        self.runner.result_mutator = lambda r: {k: v for k, v in r.items() if k != "skip_opening_video"}
+        with self.assertRaisesRegex(SetupError, "did not confirm"):
+            self.build(skip_startup_splash=True, skip_opening_video=True)
+        self.assertFalse(any("sign" in call for call in self.runner.calls))
 
     def test_missing_provider_blocks_before_reading_game_or_creating_keys(self):
         self.assertFalse(self.controller.capabilities()["build_available"])
@@ -331,6 +385,18 @@ class PackageTests(unittest.TestCase):
         report = self.audit()
         self.assertEqual(report["payload_files"], 2)
         self.assertTrue(report["elf_16k_compatible"])
+        self.assertIsNone(report["resources_arsc_aligned"])
+
+    def test_compressed_resources_table_is_rejected(self):
+        synthetic_apk(self.apk, native_align=16384)
+        with zipfile.ZipFile(self.apk) as archive:
+            members = [(info.filename, archive.read(info), info.compress_type) for info in archive.infolist()]
+        with zipfile.ZipFile(self.apk, "w") as archive:
+            for name, data, compress in members:
+                archive.writestr(name, data, compress_type=compress)
+            archive.writestr("resources.arsc", b"table", compress_type=zipfile.ZIP_DEFLATED)
+        with self.assertRaises(SetupError):
+            self.audit()
 
     def test_corruption_and_diagnostic_outputs_rejected(self):
         for options in ({"corrupt": True}, {"omit": [INDEX]}, {"omit": [METADATA]}, {"omit": ["lib/arm64-v8a/libil2cpp.so"]}):

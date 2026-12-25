@@ -2,7 +2,10 @@ package org.gosrecomp.builder;
 
 import android.app.Activity;
 import android.content.Intent;
-import android.content.res.AssetFileDescriptor;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
+import android.content.pm.SigningInfo;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -34,6 +37,7 @@ public class MainActivity extends Activity {
     private static final String TAG = "GoSBuilder";
     private static final int REQ_PICK_IPA = 1001;
     private static final String RUNTIME_ASSET = "runtime/android-runtime.zip";
+    private static final String GAME = "org.gosrecomp.android";
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private Uri selectedIpaUri;
@@ -44,6 +48,8 @@ public class MainActivity extends Activity {
     private TextView statusLabel;
     private ProgressBar progressBar;
     private Button pickButton;
+    private android.widget.CheckBox skipSplash;
+    private android.widget.CheckBox skipOpening;
     private Button buildButton;
     private Button installButton;
 
@@ -62,7 +68,7 @@ public class MainActivity extends Activity {
         checkBuiltApk();
         runStartupSelfCheck();
 
-        String testIpa = getIntent() != null ? getIntent().getStringExtra("test_ipa_path") : null;
+        String testIpa = BuildConfig.DEBUG && getIntent() != null ? getIntent().getStringExtra("test_ipa_path") : null;
         if (testIpa != null && !testIpa.isEmpty()) {
             File f = new File(testIpa);
             if (f.isFile()) {
@@ -135,6 +141,19 @@ public class MainActivity extends Activity {
         pickButton = makeButton("1. Select iOS 1.4.2 .ipa", Color.parseColor("#352E47"), gold);
         pickButton.setOnClickListener(v -> pickIpa());
         card.addView(pickButton);
+        skipSplash = new android.widget.CheckBox(this);
+        skipSplash.setText("Skip Apple Arcade startup splash");
+        skipSplash.setTextColor(gold);
+        skipSplash.setChecked(false);
+        skipSplash.setSaveEnabled(false);
+        skipSplash.setTooltipText("Replaces the intro logos with a brief blank clip. Keeps all story movies.");
+        card.addView(skipSplash);
+        skipOpening = new android.widget.CheckBox(this);
+        skipOpening.setText("Skip opening video");
+        skipOpening.setTextColor(gold);
+        skipOpening.setSaveEnabled(false);
+        skipOpening.setTooltipText("Use a brief blank clip if the opening video fails to play. Story movies stay unchanged.");
+        card.addView(skipOpening);
 
         progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progressBar.setMax(1000);
@@ -167,6 +186,15 @@ public class MainActivity extends Activity {
         installButton.setEnabled(false);
         installButton.setOnClickListener(v -> installBuiltApk());
         card.addView(installButton);
+        Button saves = makeButton("Back up or restore saves", emerald, text);
+        saves.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent().setClassName(GAME, "org.gosrecomp.bootstrap.SaveActivity"));
+            } catch (android.content.ActivityNotFoundException | SecurityException unavailable) {
+                statusLabel.setText("Requires an updated game. For older versions use USB backup in the Windows builder. Do not uninstall.");
+            }
+        });
+        card.addView(saves);
 
         TextView note = new TextView(this);
         note.setText("Runs completely offline on your phone. Requires ~5 GB free space during conversion.");
@@ -222,7 +250,8 @@ public class MainActivity extends Activity {
 
     private void checkBuiltApk() {
         File candidate = outputApkPath();
-        if (candidate.isFile() && candidate.length() > 1024 * 1024) {
+        PackageInfo info = archiveInfo(getPackageManager(), candidate.getPath());
+        if (isCurrentGame(info)) {
             builtApkFile = candidate;
             installButton.setEnabled(true);
         }
@@ -262,6 +291,8 @@ public class MainActivity extends Activity {
         busy = active;
         runOnUiThread(() -> {
             pickButton.setEnabled(!active);
+            skipSplash.setEnabled(!active);
+            skipOpening.setEnabled(!active);
             buildButton.setEnabled(!active && selectedIpaUri != null);
             installButton.setEnabled(!active && builtApkFile != null && builtApkFile.isFile());
             if (active) {
@@ -280,6 +311,8 @@ public class MainActivity extends Activity {
     private void runBuildPipeline(File directIpaFile) {
         if (busy) return;
         if (directIpaFile == null && selectedIpaUri == null) return;
+        final boolean skipStartupSplash = skipSplash.isChecked();
+        final boolean skipOpeningVideo = skipOpening.isChecked();
         setBusy(true);
         progressBar.setProgress(10);
         statusLabel.setText("Preparing local workspace…");
@@ -299,10 +332,27 @@ public class MainActivity extends Activity {
                 File signedApk = outputApkPath();
 
                 PyObject mod = Python.getInstance().getModule("gos_android_ondevice");
+                final boolean text310 = TextShaderProbe.supported();
+                Log.i(TAG, text310 ? "Text shaders ES 3.1" : "Text shaders ES 3.0");
                 ProgressCallback cb = (fraction, message) -> runOnUiThread(() -> {
                     progressBar.setProgress(Math.max(0, Math.min(1000, (int) Math.round(fraction * 1000.0))));
                     statusLabel.setText(message);
                 });
+
+                // Every generation must carry a higher versionCode than the installed one,
+                // or OEM installers refuse to replace it and users have to uninstall first (#17).
+                int nextVersionCode = 120;
+                try {
+                    PackageInfo installed = getPackageManager().getPackageInfo(GAME, 0);
+                    long installedCode = Build.VERSION.SDK_INT >= 28
+                            ? installed.getLongVersionCode() : installed.versionCode;
+                    if (installedCode >= Integer.MAX_VALUE) {
+                        throw new IllegalStateException("Installed version exceeds the supported upgrade range");
+                    }
+                    nextVersionCode = Math.max(nextVersionCode, (int) installedCode + 1);
+                } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+                    // Fresh install; the default identity is fine.
+                }
 
                 mod.callAttr(
                         "build_from_ipa",
@@ -310,7 +360,7 @@ public class MainActivity extends Activity {
                         runtimeFile.getAbsolutePath(),
                         new File(getFilesDir(), "work").getAbsolutePath(),
                         unsignedApk.getAbsolutePath(),
-                        cb
+                        cb, skipStartupSplash, text310, skipOpeningVideo, nextVersionCode
                 );
 
                 if (deleteDonorCopy) {
@@ -327,7 +377,8 @@ public class MainActivity extends Activity {
                 Log.i(TAG, "TEST_BUILD_DONE apk=" + signedApk.getAbsolutePath() + " bytes=" + signedApk.length());
                 runOnUiThread(() -> {
                     progressBar.setProgress(1000);
-                    statusLabel.setText("Ready! Built & signed GoSRecomp.apk. Tap Step 3 to install.");
+                    statusLabel.setText("GoSRecomp.apk signed. Text mode: ES " +
+                            (text310 ? "3.1" : "3.0") + ". Tap Step 3 to install.");
                 });
             } catch (Throwable t) {
                 Log.e(TAG, "TEST_BUILD_ERROR " + t.getMessage(), t);
@@ -344,13 +395,7 @@ public class MainActivity extends Activity {
     private File extractRuntimeAssetIfNeeded() throws Exception {
         File out = new File(getFilesDir(), "runtime/android-runtime.zip");
         out.getParentFile().mkdirs();
-        long assetLen = -1;
-        try (AssetFileDescriptor afd = getAssets().openFd(RUNTIME_ASSET)) {
-            assetLen = afd.getLength();
-        } catch (Throwable ignored) {}
-        if (out.isFile() && assetLen > 0 && out.length() == assetLen) {
-            return out;
-        }
+        // Re-extract once per build. An update may replace the runtime with one of identical size.
         runOnUiThread(() -> statusLabel.setText("Unpacking bundled Android runtime…"));
         File tmp = new File(out.getParentFile(), "android-runtime.zip.tmp");
         try (InputStream in = getAssets().open(RUNTIME_ASSET);
@@ -361,10 +406,8 @@ public class MainActivity extends Activity {
                 fos.write(buf, 0, n);
             }
         }
-        if (out.exists()) out.delete();
-        if (!tmp.renameTo(out)) {
-            throw new IllegalStateException("Could not write runtime archive.");
-        }
+        java.nio.file.Files.move(tmp.toPath(), out.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         return out;
     }
 
@@ -383,7 +426,67 @@ public class MainActivity extends Activity {
         return dst;
     }
 
+    private static boolean isCurrentGame(PackageInfo info) {
+        return info != null && GAME.equals(info.packageName) && versionCode(info) >= 120
+                && "1.4.2-recompv20".equals(info.versionName);
+    }
+
+    private static long versionCode(PackageInfo info) {
+        return Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+    }
+
+    private static PackageInfo archiveInfo(PackageManager pm, String path) {
+        PackageInfo info = pm.getPackageArchiveInfo(path, 0);
+        if (info != null && info.applicationInfo != null) {
+            info.applicationInfo.sourceDir = path;
+            info.applicationInfo.publicSourceDir = path;
+        }
+        return info;
+    }
+
+    private static byte[] installedSigner(PackageManager pm) throws PackageManager.NameNotFoundException {
+        if (Build.VERSION.SDK_INT >= 28) {
+            PackageInfo installed = pm.getPackageInfo(GAME, PackageManager.GET_SIGNING_CERTIFICATES);
+            SigningInfo signing = installed.signingInfo;
+            if (signing == null) return null;
+            Signature[] signatures = signing.getApkContentsSigners();
+            if (signatures == null || signatures.length != 1) return null;
+            return signatures[0].toByteArray();
+        }
+        PackageInfo installed = pm.getPackageInfo(GAME, PackageManager.GET_SIGNATURES);
+        if (installed.signatures == null || installed.signatures.length != 1) return null;
+        return installed.signatures[0].toByteArray();
+    }
+
     private void installBuiltApk() {
+        if (busy || builtApkFile == null) return;
+        setBusy(true);
+        statusLabel.setText("Checking the APK and your current installation…");
+        executor.execute(() -> {
+            try {
+                PackageManager pm = getPackageManager();
+                PackageInfo next = archiveInfo(pm, builtApkFile.getPath());
+                if (!isCurrentGame(next)) throw new IllegalStateException("Rebuild the game with this builder first.");
+                byte[] signer = LocalApkSigner.verify(this, builtApkFile);
+                try {
+                    byte[] installedSigner = installedSigner(pm);
+                    if (installedSigner == null || !java.util.Arrays.equals(signer, installedSigner)) {
+                        throw new IllegalStateException("This game uses another signing key. Use the original builder and device. Back up saves before switching. Do not uninstall.");
+                    }
+                    PackageInfo installed = pm.getPackageInfo(GAME, 0);
+                    if (versionCode(installed) > versionCode(next))
+                        throw new IllegalStateException("A newer game is installed. Downgrade stopped.");
+                } catch (PackageManager.NameNotFoundException freshInstall) {
+                    // No existing installation.
+                }
+                runOnUiThread(() -> { setBusy(false); requestInstall(); });
+            } catch (Exception error) {
+                runOnUiThread(() -> { setBusy(false); statusLabel.setText("Install stopped. " + error.getMessage()); });
+            }
+        });
+    }
+
+    private void requestInstall() {
         if (builtApkFile == null || !builtApkFile.isFile()) return;
         if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
             Intent perm = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,

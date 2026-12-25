@@ -6,13 +6,14 @@ plugins {
 android {
     namespace = "org.gosrecomp.builder"
     compileSdk = 35
+    buildToolsVersion = "35.0.0"
 
     defaultConfig {
         applicationId = "org.gosrecomp.builder"
         minSdk = 26
         targetSdk = 34
-        versionCode = 114
-        versionName = "1.1.4"
+        versionCode = 120
+        versionName = "1.1.10"
 
         ndk {
             abiFilters += listOf("arm64-v8a")

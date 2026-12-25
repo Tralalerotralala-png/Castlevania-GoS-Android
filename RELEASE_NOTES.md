@@ -1,4 +1,45 @@
-# Castlevania: Grimoire of Souls (Android ARM64) — v1.1.3 Release Notes
+# Castlevania: Grimoire of Souls (Android ARM64) release notes
+
+## Unreleased
+
+- Windows builder APKs now 4-byte-align stored entries at write time, matching the on-device builder. Direct installs no longer depend on a later zipalign pass.
+- Setup rejects a signed APK whose stored `resources.arsc` is still unaligned after zipalign.
+- The Android builder install check reads signing certificates and version codes on API 28 and later.
+- Gamepad and legacy Android D-pad input now also read Unity arrow KeyCodes and HAT axes, so menus can move when the Input System D-pad stays idle.
+- The Unity activity requests a 60 Hz display mode at the current resolution when it resumes.
+
+## v1.1.10 - Android builder update for game v20
+
+Both builders produce `1.4.2-recompv20`. If v20 is already working, keep playing without rebuilding. When you rebuild, the Android builder advances the installed version code so Android can treat the new APK as an update. The Windows builder uses matching version labels.
+
+## v1.1.9 - Startup video skip compatibility
+
+Both skip options now use a half-second blank video with silent audio to address
+playback errors on some devices. Original videos are unchanged when both switches
+are off. Rebuild the game to get `1.4.2-recompv20`. Device confirmation is pending.
+
+## v1.1.8 - Opening video playback and optional skip
+
+- Both builders now put the opening movie in both locations the game can use at startup.
+- Choose **Skip opening video** to replace the intro with a brief blank clip. The Apple splash switch remains separate. Story movies are unchanged.
+- Windows can now prepare larger APKs with the original opening movie included.
+- Back up your saves, then rebuild and install `1.4.2-recompv19` with the same builder and signing key. [Odin 3 Max playback](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/31) still needs confirmation.
+
+## v1.1.7 - Improved text on supported phones
+
+- Both builders test a new way to display outlined text that can appear as black boxes. This affects stage banners, hit counters and other labels. The [F7 tutorial report](https://github.com/Tralalerotralala-png/Castlevania-GoS-Android/issues/23) still needs a retest.
+- Android checks your phone automatically. In Windows, connect your phone and choose **Refresh** and your phone before **Prepare Android APK**. If the check fails or you build without a phone, the game keeps its OpenGL ES 3.0 settings.
+- Switching modes now refreshes the affected files. The builder shows the mode it used when the build finishes.
+- Rebuild and install `1.4.2-recompv18` with the same builder and signing key as before. Back up saves before updating. Updating the builder alone leaves your game unchanged.
+
+## What's new in `v1.1.6`
+
+* **Rust-Accelerated Shader Rewriter (`gles3-rewrite-rs`):** Extracted the pure GLES3 shader rewriter (`tools/shaders/gles3_rewrite.py`) and enabled the 5 fastest native Rust functions (`select_helpers` **26.0×**, `rewrite_body_to_glsl` **6.4×**, `rewrite_comparisons` **5.0×**, `strip_half_literals` **3.1×**, `tokenize_glsl` **2.0×**). Passed `rust-anything gate` (`1,889/1,889` recorded + `615` held-out cases).
+* **Rust Binary Shader Table Writer (`shader-blob-rs`):** Extracted binary Unity subprogram table helpers (`tools/shaders/shader_blob.py`) and enabled `write_entries` in Rust (**6.6×** faster; `2,931 ns` -> `444 ns`). Passed `rust-anything gate` (`639/639` recorded + `142` held-out cases, `100%` line coverage).
+* **Synced Windows & Android Builders (`v1.1.6`):** Bundled native Rust shader extensions into `GoSRecomp-Android-v1.1.6-Windows-x64.zip` and synced the shared shader pipeline modules into `GoSBuilder-Android-v1.1.6-arm64.apk`.
+* **CI & Signing Hygiene (`45f962d`):** Pinned GitHub Actions versions and cleaned temporary APK signing files.
+
+---
 
 ## What's new in `v1.1.3`
 

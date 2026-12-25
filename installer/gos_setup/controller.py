@@ -173,7 +173,36 @@ class SetupController:
             raise SetupError("The local setup receipt identity is damaged.")
         return value
 
-    def build(self, path: Path, output_directory: Path, provider_path: Path | None = None) -> dict:
+    def _text_es31(self, provider, device_id):
+        """Run the Android builder's offscreen compile/link probe on one chosen target."""
+        if not device_id or not re.fullmatch(r"[A-Za-z0-9_.:\-]+", device_id):
+            return False
+        remote = "/data/local/tmp/gos-text-" + uuid.uuid4().hex + ".jar"
+        try:
+            if not any(d["device_id"] == device_id and d["status"] == "device"
+                       for d in self._devices(provider)):
+                return False
+            def adb(*args):
+                return self._runner.run([str(provider.tool("adb")), "-s", device_id, *args],
+                                        cwd=provider.root, label="Text shader check", timeout=20)
+            probe = str(provider.tool("text_probe"))
+            try:
+                adb("push", probe, remote)
+                adb("shell", "chmod", "444", remote)
+                output = adb("shell", "CLASSPATH=" + remote, "app_process", "/",
+                             "org.gosrecomp.builder.TextShaderProbe")
+                return output.strip().splitlines()[-1:] == ["GOS_TEXT_310"]
+            finally:
+                adb("shell", "rm", "-f", remote)
+        except SetupError:
+            self._check_cancelled()
+            return False
+
+    def build(self, path: Path, output_directory: Path, provider_path: Path | None = None,
+              *, skip_startup_splash: bool = False, skip_opening_video: bool = False,
+              device_id: str | None = None) -> dict:
+        from .provider import splash_options
+        options = splash_options(skip_startup_splash, skip_opening_video)
         with self._busy():
             self._emit("Checking the local build tools…", "preflight", 0.0)
             provider = load_provider(Path(provider_path) if provider_path is not None else self._default_provider())
@@ -214,9 +243,13 @@ class SetupController:
                                "app_directory": str(app), "output_directory": str(build_output),
                                "package_id": provider.package_id, "target_abi": "arm64-v8a",
                                "output_kind": "game-self-contained-unsigned"}
+                    request.update(options)
+                    provider.verify()
+                    text_es31 = self._text_es31(provider, device_id)
+                    if text_es31:
+                        request["text_es31"] = True
                     request_file, result_file = job / "request.json", job / "result.json"
                     write_json(request_file, request)
-                    provider.verify()
                     self._emit("Building the Android game locally…", "build", 0.30)
                     progress_file = job / "progress.json"
                     last_progress: tuple[float, str] | None = None
@@ -243,9 +276,15 @@ class SetupController:
                     self._check_cancelled()
                     if not result_file.is_file():
                         raise SetupError("The build provider did not return a completed result.")
-                    unsigned = validate_provider_result(strict_json(reject_links(result_file)), request_id=request_id,
+                    result = strict_json(reject_links(result_file))
+                    if result.get("text_es31", False) is not text_es31:
+                        raise SetupError("The builder returned a different text mode. Update the builder.")
+                    unsigned = validate_provider_result(result, request_id=request_id,
                                                         donor=donor, output=build_output, package_id=provider.package_id)
                     self._emit("Checking the complete game payload…", "audit", 0.60)
+                    for option in ("skip_startup_splash", "skip_opening_video"):
+                        if result.get(option, False) is not options.get(option, False):
+                            raise SetupError("This provider did not confirm the selected startup videos. Update the builder.")
                     audit = audit_apk(unsigned, framework_sha256=donor.framework_sha256,
                                       metadata_sha256=donor.policy.metadata_sha256, cancelled=self._cancel)
                     badging = self._runner.run([str(provider.tool("aapt2")), "dump", "badging", str(unsigned)],
@@ -274,13 +313,20 @@ class SetupController:
                     self._emit("Verifying the signed APK…", "verify", 0.90)
                     signed_audit = audit_apk(signed, framework_sha256=donor.framework_sha256,
                                              metadata_sha256=donor.policy.metadata_sha256, cancelled=self._cancel)
-                    if signed_audit != audit:
+                    # Resource-table alignment is the one property zipalign is
+                    # allowed to repair between these audits; everything else must
+                    # survive signing untouched.
+                    if ({k: v for k, v in signed_audit.items() if k != "resources_arsc_aligned"}
+                            != {k: v for k, v in audit.items() if k != "resources_arsc_aligned"}):
                         raise SetupError("APK packaging properties changed during alignment or signing.")
+                    if signed_audit.get("resources_arsc_aligned") is False:
+                        raise SetupError("The stored Android resource table is not 4-byte aligned. Package installers that enforce the targetSdk >= 30 rule reject it (Recompa error -124).")
                     manifest = self._verify_signed(signed, provider, certificate,
                                                    allow_compressed_4k_align=allows_legacy_zipalign(signed_audit))
                     self._check_cancelled()
                     apk_sha = sha256_file(signed, cancelled=self._cancel)
                     receipt = {"schema": 1, "status": "built", "request_id": request_id,
+                               "text_es31": text_es31,
                                "apk": "GoSRecomp.apk", "sha256": apk_sha, "apk_bytes": signed.stat().st_size,
                                "certificate_sha256": certificate, **manifest, "profile_id": donor.profile_id,
                                "donor_archive_sha256": donor.archive_sha256,
@@ -310,6 +356,7 @@ class SetupController:
                         raise
                 self._emit("APK built and verified. Installation is a separate action.", "complete", 1.0)
                 return {"status": "built", "apk_path": str(final_dir / "GoSRecomp.apk"), "sha256": apk_sha,
+                        "text_es31": text_es31,
                         "receipt_path": str(final_dir / "build-receipt.json"), "device_tested": False}
 
     def _install_provider(self) -> BuildProvider:
@@ -333,6 +380,20 @@ class SetupController:
         with self._busy():
             return self._devices(self._install_provider())
 
+    def saves(self, device_id: str, path: Path, *, restore: bool) -> dict:
+        from .saves import transfer
+        with self._busy():
+            provider = self._install_provider()
+            if not any(d["device_id"] == device_id and d["status"] == "device"
+                       for d in self._devices(provider)):
+                raise SetupError("Choose an authorized device and refresh the device list.")
+            def adb(*args):
+                return self._runner.run([str(provider.tool("adb")), "-s", device_id, *args],
+                                        cwd=provider.root, label="Save transfer", timeout=90)
+            if not restore:
+                require_private_directory(path.parent)
+            return transfer(adb, path, restore)
+
     def install(self, receipt_path: Path, device_id: str) -> dict:
         with self._busy():
             data_root = require_private_directory(self.data_root)
@@ -354,6 +415,8 @@ class SetupController:
                 if not any(d["device_id"] == device_id and d["status"] == "device" for d in self._devices(provider)):
                     raise SetupError("The selected device is unavailable or not authorized. Check the phone's USB authorization prompt.")
                 apk = contained_file(receipt_path.parent, receipt.get("apk"))
+                if receipt.get("text_es31") and not self._text_es31(provider, device_id):
+                    raise SetupError("This phone could not run the ES 3.1 text test. Rebuild without a selected phone for ES 3.0.")
                 if sha256_file(apk) != hash_string(receipt.get("sha256")):
                     raise SetupError("The APK changed after it was built. Installation was stopped.")
                 manifest = self._verify_signed(apk, provider, receipt["certificate_sha256"],
@@ -369,7 +432,14 @@ class SetupController:
                 sdk = shell("getprop", "ro.build.version.sdk")
                 if not sdk.isdigit() or int(sdk) < manifest["min_sdk"]:
                     raise SetupError("The selected phone's Android version is not supported by this APK.")
-                pagesize = shell("getconf", "PAGESIZE")
+                try:
+                    pagesize = shell("getconf", "PAGESIZE")
+                except SetupError:
+                    # Pie images may ship without getconf. Read the kernel's actual
+                    # page size from the shell process, never guess it from the API.
+                    page_line = shell("grep", "-m", "1", "^KernelPageSize", "/proc/self/smaps")
+                    match = re.fullmatch(r"KernelPageSize:\s+(4|16)\s+kB", page_line)
+                    pagesize = str(int(match[1]) * 1024) if match else ""
                 if pagesize not in ("4096", "16384") or (pagesize == "16384" and not receipt["audit"]["elf_16k_compatible"]):
                     raise SetupError("This build has not passed native alignment checks for the selected phone's memory-page size.")
                 # `pm path` returns nonzero for an absent package. A successful
@@ -388,7 +458,7 @@ class SetupController:
                         certs = self._runner.run(self._signer(provider) + ["verify", "--print-certs", str(installed)],
                                                  cwd=provider.root, label="Existing signer verification", timeout=600)
                         if signer_digest(certs) != receipt["certificate_sha256"]:
-                            raise SetupError("The installed app uses a different signing key. It was left intact; setup will never uninstall it to force an update.")
+                            raise SetupError("The installed app uses a different signing key. Use the original builder and device. Back up saves before switching. Do not uninstall.")
                         old_text = self._runner.run([str(provider.tool("aapt2")), "dump", "badging", str(installed)],
                                                     cwd=provider.root, label="Installed version verification", timeout=120)
                         old = parse_badging(old_text, provider.package_id, enforce_launcher=False)
@@ -400,6 +470,13 @@ class SetupController:
                         if isinstance(recorded, str) and recorded != proposed_digest:
                             raise SetupError("The APK payload index does not match its build receipt. Installation was stopped.")
                         transition = payload_transition(previous_rows, proposed_rows)
+                        if not transition["compatible"] and manifest["version_code"] >= 117:
+                            old_rows = {name.casefold(): (digest, size, name) for digest, size, name in previous_rows}
+                            # v17 can refresh indexed cache files, never the original executable.
+                            if all((name.startswith(("ab/", "Movie/")) and old_rows[name.casefold()][2] == name)
+                                   or old_rows[name.casefold()] == (digest, size, name)
+                                   for digest, size, name in proposed_rows if name.casefold() in old_rows):
+                                transition = {"compatible": True, "kind": "cache-refresh"}
                         if not transition["compatible"]:
                             raise SetupError("This build changes game files that are already prepared. Installation was stopped before any phone writes. The installed app and existing files were left intact.")
                         payload_state = transition["kind"]

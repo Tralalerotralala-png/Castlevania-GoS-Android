@@ -51,11 +51,17 @@ final class LocalApkSigner {
             X509Certificate cert = generateSelfSignedCert(kp);
             ks.setKeyEntry(KEY_ALIAS, kp.getPrivate(), STORE_PASS, new Certificate[]{cert});
             File tmp = new File(context.getFilesDir(), KEYSTORE_NAME + ".tmp");
-            try (FileOutputStream fos = new FileOutputStream(tmp)) {
-                ks.store(fos, STORE_PASS);
-            }
-            if (!tmp.renameTo(ksFile)) {
-                throw new IllegalStateException("Could not save local signing keystore.");
+            try {
+                try (FileOutputStream fos = new FileOutputStream(tmp)) {
+                    ks.store(fos, STORE_PASS);
+                }
+                if (!tmp.renameTo(ksFile)) {
+                    throw new IllegalStateException("Could not save local signing keystore.");
+                }
+            } finally {
+                if (tmp.isFile() && !tmp.delete()) {
+                    tmp.deleteOnExit();
+                }
             }
         }
 
@@ -77,13 +83,33 @@ final class LocalApkSigner {
                 .setV2SigningEnabled(true)
                 .setV3SigningEnabled(true)
                 .build();
-        signer.sign();
-        if (signedApk.exists() && !signedApk.delete()) {
-            throw new IllegalStateException("Could not replace existing signed APK.");
+        try {
+            signer.sign();
+            verify(context, tmpOut);
+            java.nio.file.Files.move(tmpOut.toPath(), signedApk.toPath(),
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            if (tmpOut.isFile() && !tmpOut.delete()) {
+                tmpOut.deleteOnExit();
+            }
         }
-        if (!tmpOut.renameTo(signedApk)) {
-            throw new IllegalStateException("Could not finalize signed APK.");
+    }
+
+    static byte[] verify(Context context, File apk) throws Exception {
+        ApkVerifier.Result result = new ApkVerifier.Builder(apk)
+                .setMinCheckedPlatformVersion(26).build().verify();
+        KeyStore ks = KeyStore.getInstance("PKCS12");
+        try (FileInputStream in = context.openFileInput(KEYSTORE_NAME)) {
+            ks.load(in, STORE_PASS);
         }
+        Certificate cert = ks.getCertificate(KEY_ALIAS);
+        if (!result.isVerified() || !result.isVerifiedUsingV2Scheme()
+                || !result.isVerifiedUsingV3Scheme() || result.getSignerCertificates().size() != 1
+                || !result.getSignerCertificates().get(0).equals(cert)) {
+            throw new IllegalStateException("Signature check failed. Your previous APK is unchanged.");
+        }
+        return cert.getEncoded();
     }
 
     static String selfTest(Context context) throws Exception {

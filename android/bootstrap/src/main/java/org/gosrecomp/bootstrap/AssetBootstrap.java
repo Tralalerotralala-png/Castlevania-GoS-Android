@@ -11,14 +11,16 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
-/** Streaming, missing-only importer. Invoke while holding BootstrapGate's lock. */
+/** Streaming importer. Invoke while holding BootstrapGate's lock. */
 public final class AssetBootstrap {
     public interface Source { InputStream open(String path) throws IOException; }
     public interface Cancellation { boolean isCancelled(); }
@@ -86,6 +88,8 @@ public final class AssetBootstrap {
         int checked = 0;
         int hashed = 0;
         PayloadStamp.Stamp prior = PayloadStamp.read(internal, index.id, index.entries);
+        boolean upgrade = prior == null && PayloadStamp.previousIndex(internal, index.id);
+        BasicFileAttributes[] replacing = new BasicFileAttributes[index.entries.size()];
         long[] times = new long[index.entries.size()];
         // Complete existing-file verification before writing any new game file.
         for (int i = 0; i < index.entries.size(); i++) {
@@ -107,7 +111,19 @@ public final class AssetBootstrap {
                     else times[i] = after.lastModifiedTime().toMillis();
                 }
                 if (!trusted) {
-                    BasicFileAttributes after = verifyStable(target, entry, cancellation, hashBuffer, before);
+                    BasicFileAttributes after;
+                    try {
+                        after = verifyStable(target, entry, cancellation, hashBuffer, before);
+                    } catch (ExistingDataException mismatch) {
+                        // Only a previously prepared, different index may update the managed cache.
+                        // Never migrate the executable, saves, links or unindexed files.
+                        if (!upgrade || entry.isGameImage() || !before.isRegularFile()) throw mismatch;
+                        replacing[i] = before;
+                        missing.add(i);
+                        externalBytes += entry.bytes;
+                        progress.changed("checking", ++checked, index.entries.size());
+                        continue;
+                    }
                     times[i] = after.lastModifiedTime().toMillis();
                     hashed++;
                 }
@@ -124,7 +140,7 @@ public final class AssetBootstrap {
                 AssetIndex.Entry entry = index.entries.get(i);
                 checkCancelled(cancellation);
                 Path target = target(internal, external, entry);
-                Path stage = temporary(target, entry);
+                Path stage = temporary(internal, external, entry);
                 if (Files.exists(stage, LinkOption.NOFOLLOW_LINKS)) {
                     if (!Files.isRegularFile(stage, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Unsafe interrupted import file.");
                     Files.delete(stage);
@@ -138,58 +154,137 @@ public final class AssetBootstrap {
                 throw new StorageException();
             }
         }
-        int written = 0, processed = 0;
-        long bytesWritten = 0;
-        for (int i : missing) {
-            AssetIndex.Entry entry = index.entries.get(i);
-            checkCancelled(cancellation);
-            Path target = target(internal, external, entry);
-            Files.createDirectories(target.getParent());
-            Path stage = temporary(target, entry);
-            // CREATE_NEW prevents following or truncating an unexpected staging path.
-            Files.createFile(stage);
-            try {
-                try (FileChannel channel = FileChannel.open(stage, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS);
-                        InputStream input = source.open(entry.path)) {
-                    OutputStream output = Channels.newOutputStream(channel);
-                    if (input == null || !hash(input, output, entry.bytes, cancellation, hashBuffer).equals(entry.sha256)) {
-                        throw new IOException("Packaged game data is damaged.");
-                    }
-                    output.flush();
-                    channel.force(true);
-                }
-                checkCancelled(cancellation);
-                // hash(...) authenticated the source bytes while writing the
-                // newly-created, digest-named staging file. Re-hashing that
-                // private staging file here only doubled first-launch I/O;
-                // the destination is still fully verified after the move.
-                if (!Files.isRegularFile(stage, LinkOption.NOFOLLOW_LINKS)
-                        || Files.size(stage) != entry.bytes) {
-                    throw new IOException("Packaged game data was truncated while staging.");
-                }
-                target = target(internal, external, entry);
-                try {
-                    // Do not use REPLACE_EXISTING or ATOMIC_MOVE: the latter may replace a target.
-                    Files.move(stage, target);
-                    written++;
-                    bytesWritten += entry.bytes;
-                } catch (FileAlreadyExistsException alreadyCreated) {
-                    verify(target, entry, cancellation, hashBuffer);
-                }
-                verify(target, entry, cancellation, hashBuffer);
-                BasicFileAttributes attrs = Files.readAttributes(target, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-                times[i] = attrs.lastModifiedTime().toMillis();
-                progress.changed("preparing", ++processed, missing.size());
-            } finally {
-                Files.deleteIfExists(stage);
+        // A ZipFile supports independent streams. Custom sources and upgrades
+        // retain their original serial ordering. No task outlives the APK lock.
+        int workers = source instanceof ApkPayloadSource && !upgrade && missing.size() >= 64
+                ? Math.min(4, Runtime.getRuntime().availableProcessors()) : 1;
+        CopyProgress totals = new CopyProgress(progress, missing.size());
+        if (workers == 1) {
+            for (int i : missing) {
+                boolean copied = copyOne(internal, external, index, source, cancellation,
+                        hashBuffer, replacing, times, i);
+                totals.complete(copied, index.entries.get(i).bytes);
             }
+        } else {
+            List<List<Integer>> parts = new ArrayList<>();
+            for (int w = 0; w < workers; w++) parts.add(new ArrayList<>());
+            for (int i : missing) {
+                // Identical content shares a staging name in a directory.
+                int key = index.entries.get(i).sha256.hashCode() & Integer.MAX_VALUE;
+                parts.get(key % workers).add(i);
+            }
+            AtomicReference<Throwable> failure = new AtomicReference<>();
+            Cancellation stop = () -> failure.get() != null || cancellation.isCancelled();
+            List<Thread> threads = new ArrayList<>();
+            try {
+                for (List<Integer> part : parts) {
+                    Thread thread = new Thread(() -> {
+                        try {
+                            byte[] buffer = new byte[HASH_BUFFER_SIZE];
+                            for (int i : part) {
+                                boolean copied = copyOne(internal, external, index, source, stop,
+                                        buffer, replacing, times, i);
+                                totals.complete(copied, index.entries.get(i).bytes);
+                            }
+                        } catch (Throwable t) {
+                            failure.compareAndSet(null, t);
+                        }
+                    }, "gos-payload-copy");
+                    threads.add(thread);
+                    thread.start();
+                }
+            } finally {
+                boolean interrupted = false;
+                for (Thread thread : threads) {
+                    while (thread.isAlive()) {
+                        try { thread.join(); }
+                        catch (InterruptedException e) {
+                            interrupted = true;
+                            failure.compareAndSet(null, new InterruptedIOException("Game preparation was cancelled."));
+                        }
+                    }
+                }
+                if (interrupted) Thread.currentThread().interrupt();
+            }
+            Throwable t = failure.get();
+            if (t instanceof IOException) throw (IOException) t;
+            if (t instanceof RuntimeException) throw (RuntimeException) t;
+            if (t instanceof Error) throw (Error) t;
+            if (t != null) throw new IOException(t);
         }
         checkCancelled(cancellation);
         if (prior == null || !Arrays.equals(prior.times, times)) {
             try { PayloadStamp.write(internal, index.id, index.entries, times); }
             catch (IOException ignored) { /* cache failure must not block a verified install */ }
         }
-        return new Result(index.entries.size(), written, bytesWritten, hashed);
+        return new Result(index.entries.size(), totals.written, totals.bytesWritten, hashed);
+    }
+
+    private static final class CopyProgress {
+        final Progress progress;
+        final int total;
+        int processed, written;
+        long bytesWritten;
+        CopyProgress(Progress progress, int total) { this.progress = progress; this.total = total; }
+        synchronized void complete(boolean copied, long bytes) {
+            if (copied) { written++; bytesWritten += bytes; }
+            progress.changed("preparing", ++processed, total);
+        }
+    }
+
+    private static boolean copyOne(Path internal, Path external, AssetIndex index, Source source,
+            Cancellation cancellation, byte[] hashBuffer, BasicFileAttributes[] replacing,
+            long[] times, int i) throws IOException {
+        AssetIndex.Entry entry = index.entries.get(i);
+        checkCancelled(cancellation);
+        Path target = target(internal, external, entry);
+        if (!Files.isDirectory(target.getParent(), LinkOption.NOFOLLOW_LINKS)) Files.createDirectories(target.getParent());
+        Path stage = temporary(internal, external, entry);
+        // CREATE_NEW prevents following or truncating an unexpected staging path.
+        FileChannel opened = FileChannel.open(stage, StandardOpenOption.CREATE_NEW,
+                StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS);
+        boolean copied = false;
+        try {
+            try (FileChannel channel = opened;
+                    InputStream input = source.open(entry.path)) {
+                OutputStream output = Channels.newOutputStream(channel);
+                if (input == null || !hash(input, output, entry.bytes, cancellation, hashBuffer).equals(entry.sha256)) {
+                    throw new IOException("Packaged game data is damaged.");
+                }
+                output.flush();
+                channel.force(true);
+            }
+            checkCancelled(cancellation);
+            // hash(...) authenticated the source bytes while writing the
+            // newly-created, digest-named staging file. Re-hashing that
+            // private staging file here only doubled first-launch I/O;
+            // the destination is still fully verified after the move.
+            if (!Files.isRegularFile(stage, LinkOption.NOFOLLOW_LINKS)
+                    || Files.size(stage) != entry.bytes) {
+                throw new IOException("Packaged game data was truncated while staging.");
+            }
+            // Re-check parents before committing. Files.move handles the leaf
+            // without replacing it, unless the upgrade identity is unchanged.
+            checkAncestors(target.getParent());
+            if (replacing[i] != null) {
+                BasicFileAttributes now = Files.readAttributes(target, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+                if (!now.isRegularFile() || !PayloadStamp.sameFile(replacing[i], now)) throw new ExistingDataException();
+                Files.move(stage, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                copied = true;
+            } else try {
+                // Never overwrite a file that appeared after the missing-file preflight.
+                Files.move(stage, target);
+                copied = true;
+            } catch (FileAlreadyExistsException alreadyCreated) {
+                // Validate the winning file below.
+            }
+            verify(target, entry, cancellation, hashBuffer);
+            BasicFileAttributes attrs = Files.readAttributes(target, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            times[i] = attrs.lastModifiedTime().toMillis();
+            return copied;
+        } finally {
+            if (!copied) Files.deleteIfExists(stage);
+        }
     }
 
     static Path root(Path requested) throws IOException {
@@ -223,8 +318,10 @@ public final class AssetBootstrap {
         return target;
     }
 
-    private static Path temporary(Path target, AssetIndex.Entry entry) {
-        return target.resolveSibling(".gos-import-" + entry.sha256 + ".part");
+    private static Path temporary(Path internal, Path external, AssetIndex.Entry entry) {
+        // On emulated storage a negative lookup can scan the entire directory.
+        // Keep scratch files in the small cache root, on the same filesystem.
+        return (entry.isGameImage() ? internal : external).resolve(".gos-import-" + entry.sha256 + ".part");
     }
 
     private static void verify(Path path, AssetIndex.Entry entry, Cancellation cancellation, byte[] hashBuffer) throws IOException {

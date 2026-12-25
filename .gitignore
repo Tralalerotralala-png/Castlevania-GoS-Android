@@ -2,6 +2,7 @@
 .gradle/
 .idea/
 **/build/
+build-host/
 local.properties
 *.keystore
 *.jks
@@ -28,6 +29,10 @@ device-evidence/
 build-evidence/
 __pycache__/
 *.pyc
+*.pyd
+rust/*/target/
+rust/audit.jsonl
+rust/*/cases.jsonl
 .DS_Store
 # Unity editor generated/local data
 android/sample/Library/

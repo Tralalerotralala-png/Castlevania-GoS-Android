@@ -217,6 +217,21 @@ class SetupWindow:
         self.output_button = BeveledButton(form, "Change…", self.choose_output, width=10)
         self.output_button.grid(row=1, column=2, sticky="ew")
 
+        self.skip_splash = tk.BooleanVar(value=False)
+        self.skip_opening = tk.BooleanVar(value=False)
+        movies = tk.Frame(self._outer, bg=BG)
+        movies.pack(anchor="w", pady=(6, 0))
+        style = dict(fg=GOLD, bg=BG, selectcolor=PANEL, activeforeground=GOLD_BRIGHT,
+                     activebackground=BG, font=("Segoe UI", 10, "bold"))
+        self.splash_box = tk.Checkbutton(movies, text="Skip Apple Arcade startup splash",
+                                         variable=self.skip_splash, **style)
+        self.opening_box = tk.Checkbutton(movies, text="Skip opening video",
+                                          variable=self.skip_opening, **style)
+        self.splash_box.pack(side="left")
+        self.opening_box.pack(side="left", padx=(12, 0))
+        tk.Label(self._outer, text="Replaces selected videos with a brief blank clip. Keeps all story movies.",
+                 fg=MUTED, bg=BG, font=("Segoe UI", 9)).pack(anchor="w")
+
         # 5. Provider Hint + Action Buttons
         self.provider_text = tk.StringVar()
         tk.Label(
@@ -267,7 +282,7 @@ class SetupWindow:
         hdr_row.pack(fill="x", pady=(0, 8))
         tk.Label(
             hdr_row,
-            text="◆ OPTIONAL · INSTALL TO ANDROID DEVICE",
+            text="◆ OPTIONAL · SELECT A PHONE BEFORE BUILDING TO TEST ES 3.1 TEXT",
             bg=PANEL,
             fg=GOLD_BRIGHT,
             font=("Consolas", 9, "bold"),
@@ -281,7 +296,7 @@ class SetupWindow:
             device_row,
             textvariable=self.device_var,
             state="readonly",
-            width=30,
+            width=24,
             style="Gothic.TCombobox",
         )
         self.device_combo.pack(side="left", fill="x", expand=True)
@@ -290,10 +305,14 @@ class SetupWindow:
         self.refresh_button.pack(side="left", padx=8)
         self.install_button = BeveledButton(device_row, "Install", self.install)
         self.install_button.pack(side="right")
+        self.backup_button = BeveledButton(device_row, "Back up", lambda: self.save_transfer(False))
+        self.backup_button.pack(side="left")
+        self.restore_button = BeveledButton(device_row, "Restore", lambda: self.save_transfer(True))
+        self.restore_button.pack(side="left", padx=6)
 
         tk.Label(
             dlg_inner,
-            text="Installation starts only when you choose an authorized device and click Install. App data is never cleared.",
+            text="Close the game before transferring saves. Restore requires confirmation on your device.",
             bg=PANEL,
             fg=MUTED,
             font=("Segoe UI", 9),
@@ -665,6 +684,8 @@ class SetupWindow:
                 "build": "Preparing your Android build…",
                 "install": "Installing to the selected device…",
                 "devices": "Looking for connected Android devices…",
+                "backup": "Copying and verifying saves…",
+                "restore": "Checking your backup and sending it for review…",
             }[operation]
         )
         self._sync()
@@ -688,10 +709,31 @@ class SetupWindow:
     def build(self) -> None:
         image, output, provider = self.state.image, self.state.output, self.state.provider
         if image is not None and output is not None:
-            self._start("build", lambda: self.controller.build(image, output, provider_path=provider))
+            skip = self.skip_splash.get()
+            opening = self.skip_opening.get()
+            index = self.device_combo.current()
+            target = self._device_options[index]["device_id"] if 0 <= index < len(self._device_options) else None
+            self._start("build", lambda: self.controller.build(
+                image, output, provider_path=provider, skip_startup_splash=skip,
+                skip_opening_video=opening, device_id=target))
 
     def refresh_devices(self) -> None:
         self._start("devices", self.controller.devices)
+
+    def save_transfer(self, restore: bool) -> None:
+        selection = self.device_combo.current()
+        if self.state.busy or not 0 <= selection < len(self._device_options):
+            return
+        device_id = self._device_options[selection]["device_id"]
+        options = {"filetypes": [("GoS save backup", "*.gosbak")], "parent": self.root}
+        if restore:
+            path = self.filedialog.askopenfilename(title="Choose your backup", **options)
+        else:
+            path = self.filedialog.asksaveasfilename(title="Choose a new backup file",
+                                                     defaultextension=".gosbak", **options)
+        if path:
+            self._start("restore" if restore else "backup",
+                        lambda: self.controller.saves(device_id, Path(path), restore=restore))
 
     def install(self) -> None:
         selection = self.device_combo.current()
@@ -757,7 +799,8 @@ class SetupWindow:
                         )
                     elif operation == "build":
                         self._set_status(
-                            "APK created and verified. Saved to " + str(result["apk_path"]) + ". Install it on your chosen device below.",
+                            "APK verified (text mode ES " + ("3.1" if result.get("text_es31") else "3.0") +
+                            "). Saved to " + str(result["apk_path"]) + ".",
                             kind="ok",
                         )
                     elif operation == "install":
@@ -767,6 +810,10 @@ class SetupWindow:
                         )
                     elif operation == "devices":
                         self._update_devices()
+                    elif operation == "backup":
+                        self._set_status(f"Backup verified. ID {result['backup_id']}. Keep the file somewhere safe.", kind="ok")
+                    elif operation == "restore":
+                        self._set_status(f"On your device, tap Review Windows backup. Confirm only if the backup ID is {result['backup_id']}.", kind="ok")
                     self._sync()
                     if self._closing:
                         self._cancel_timers()
@@ -789,7 +836,7 @@ class SetupWindow:
         self.device_combo.configure(values=labels)
         self.device_var.set("Choose a device" if labels else "No device found")
         self._set_status(
-            "Choose the target device before installing."
+            "Select a phone before building to check its graphics support. No selection uses ES 3.0."
             if labels
             else "No device found. Connect a phone, enable USB debugging, and approve its connection."
         )
@@ -805,13 +852,15 @@ class SetupWindow:
         enabled(self.inspect_button, self.state.can_inspect)
         enabled(self.build_button, self.state.can_build)
         enabled(self.cancel_button, not idle and not self._cancel_requested)
-        for widget in (self.browse_button, self.output_button, self.advanced_button):
+        for widget in (self.splash_box, self.opening_box, self.browse_button, self.output_button, self.advanced_button):
             enabled(widget, idle)
         enabled(self.refresh_button, idle and self.state.install_available)
         self.device_combo.configure(state="readonly" if idle else "disabled")
         selection = self.device_combo.current()
         selected = 0 <= selection < len(self._device_options) and self._device_options[selection].get("status") == "device"
         enabled(self.install_button, self.state.can_install and selected)
+        enabled(self.backup_button, idle and selected and self.state.install_available)
+        enabled(self.restore_button, idle and selected and self.state.install_available)
         self._refresh_stage_hud()
 
     def copy_report(self) -> None:

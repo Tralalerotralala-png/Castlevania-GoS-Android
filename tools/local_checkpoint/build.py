@@ -66,6 +66,7 @@ def build_manifest(tmp):
     app.set(NS+"label", "Castlevania: Grimoire of Souls")
     app.set(NS+"appCategory", "game")
     app.set(NS+"isGame", "true")
+    app.set(NS+"largeHeap", "true")
     for node in lib:
         if node.tag != "application":
             launcher.append(node)
@@ -73,9 +74,10 @@ def build_manifest(tmp):
         app.append(node)
     unity = app.find("activity")
     unity.set(NS+"exported", "false")
+    unity.set(NS+"configChanges", "mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|layoutDirection|density|fontScale")
     entry = ET.SubElement(app, "activity", {NS+"name":"org.gosrecomp.local.PrepareActivity", NS+"exported":"true",
         NS+"screenOrientation":"sensorLandscape", NS+"theme":"@android:style/Theme.Material.NoActionBar.Fullscreen",
-        NS+"configChanges":"orientation|screenSize|keyboardHidden", NS+"launchMode":"singleTop"})
+        NS+"configChanges":"mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|layoutDirection|density|fontScale", NS+"launchMode":"singleTop"})
     filt = unity.find("intent-filter")
     unity.remove(filt)
     entry.append(filt)
@@ -102,9 +104,7 @@ def compile_launcher(tmp):
     classes.mkdir()
     run(JAVA/"javac.exe", "-source", "8", "-target", "8", "-classpath", PLATFORM,
         "-d", classes, *sorted(HERE.glob("*.java")),
-        HERE.parents[1]/"android/bootstrap/src/main/java/org/gosrecomp/bootstrap/GameRuntimePolicy.java",
-        HERE.parents[1]/"android/bootstrap/src/main/java/org/gosrecomp/bootstrap/ResumeWatchdog.java",
-        HERE.parents[1]/"android/bootstrap/src/main/java/org/gosrecomp/bootstrap/AssetIndex.java")
+        *sorted((HERE.parents[1]/"android/bootstrap/src/main/java/org/gosrecomp/bootstrap").glob("*.java")))
     jar = tmp / "launcher.jar"
     run(JAVA/"jar.exe", "cf", jar, "-C", classes, ".")
     dex = tmp / "dex"

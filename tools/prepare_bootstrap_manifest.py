@@ -105,6 +105,9 @@ def validate(data: bytes, *, require_sdk=False):
     return True
 
 
+CONFIG_CHANGES = "mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|layoutDirection|density|fontScale"
+
+
 def prepare(data: bytes) -> bytes:
     doc, root, app = parse(data)
     supported_sdk(root, required=False)
@@ -116,7 +119,14 @@ def prepare(data: bytes) -> bytes:
     launchers = launcher_filters(app)
     if len(unity) != 1 or len(launchers) != 1 or launchers[0][0] is not unity[0]:
         raise ValueError("Expected exactly one direct Unity launcher")
+    set_attribute(app, "largeHeap", "true")
+    if not any(attribute(node, "name") == "android.game_mode_config" for node in children(app, "meta-data")):
+        mode = doc.createElement("meta-data")
+        set_attribute(mode, "name", "android.game_mode_config")
+        set_attribute(mode, "resource", "@xml/game_mode_config")
+        app.appendChild(mode)
     source = unity[0]
+    set_attribute(source, "configChanges", CONFIG_CHANGES)
     intent = launchers[0][1]
     if names(intent, "action") != [MAIN] or names(intent, "category") != [LAUNCHER] or children(intent, "data") or intent.attributes.length:
         raise ValueError("Complex launcher intent filters require manual integration")
@@ -124,6 +134,7 @@ def prepare(data: bytes) -> bytes:
         raise ValueError("Additional Unity launch filters require explicit review")
     bootstrap = doc.createElement("activity")
     set_attribute(bootstrap, "name", BOOTSTRAP)
+    set_attribute(bootstrap, "configChanges", CONFIG_CHANGES)
     set_attribute(bootstrap, "exported", "true")
     set_attribute(bootstrap, "theme", "@android:style/Theme.Material.NoActionBar.Fullscreen")
     orientation = attribute(source, "screenOrientation")
@@ -150,6 +161,11 @@ def main():
     try:
         if args.mode == "prepare":
             prepared = prepare(args.input.read_bytes())
+            resource = args.output.parent / "res/xml/game_mode_config.xml"
+            if not resource.exists() and not args.output.exists():
+                resource.parent.mkdir(parents=True, exist_ok=True)
+                with resource.open("x", encoding="utf-8") as xml:
+                    xml.write("<game-mode-config/>")
             with args.output.open("xb") as output:
                 output.write(prepared)
             print("Prepared a new source manifest. Verify the merged manifest after the Android build.")

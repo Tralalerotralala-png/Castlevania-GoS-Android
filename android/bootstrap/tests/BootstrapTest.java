@@ -71,6 +71,12 @@ public final class BootstrapTest {
 
     private static Path directory(String name) throws IOException { return Files.createDirectory(root.resolve(name)); }
 
+    private static void modifyAsset(Path file, byte[] data) throws IOException {
+        long stamp = Files.getLastModifiedTime(file).toMillis();
+        Files.write(file, data);
+        Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.fromMillis(stamp + 5000L));
+    }
+
     private static AssetBootstrap.Result install(Path base, Map<String, byte[]> manifest, Map<String, byte[]> source) throws IOException {
         return AssetBootstrap.install(base.resolve("private"), base.resolve("external"), index(manifest),
                 name -> new ByteArrayInputStream(source.get(name)), AssetBootstrap.NEVER_CANCELLED, AssetBootstrap.NO_PROGRESS);
@@ -92,8 +98,58 @@ public final class BootstrapTest {
     }
 
     public static void main(String[] args) throws Exception {
+        check(GamepadKeys.translate(4, true) == 109, "gamepad View");
+        check(GamepadKeys.translate(4, false) == 4, "system Back");
+        check(GamepadKeys.translate(96, true) == 96, "gamepad A");
         root = Files.createTempDirectory("gos-bootstrap-test-");
         try {
+            test("save format matches Windows and rejects damaged or incomplete backups", () -> {
+                Path dir = directory("archive");
+                Files.write(dir.resolve(SaveArchive.NAMES[0]), new byte[]{'S'});
+                Files.write(dir.resolve(SaveArchive.NAMES[1]), new byte[]{'T'});
+                Files.write(dir.resolve(SaveArchive.NAMES[2]), new byte[]{'P'});
+                SaveArchive profile = SaveArchive.snapshot(dir);
+                byte[] data = profile.encode();
+                check(profile.backupId().equals("2DE404AEB343"), "Windows backup ID must match");
+                check(hash(data).equals("2de404aeb34301505b011383a77c366976d9f6b353e868952048d927b66d7bca"), "format drift");
+                check(profile.same(SaveArchive.read(new ByteArrayInputStream(data), false)), "round trip");
+                fails(IOException.class, () -> SaveArchive.read(new ByteArrayInputStream(Arrays.copyOf(data, data.length+1)), false));
+                data[12] ^= 1;
+                fails(IOException.class, () -> SaveArchive.read(new ByteArrayInputStream(data), false));
+                Files.write(dir.resolve(SaveArchive.NAMES[5]), ASSET);
+                fails(IOException.class, () -> SaveArchive.snapshot(dir).checkPlayableSet());
+                Files.write(dir.resolve("gdUserSaveData99.json"), ASSET);
+                fails(IOException.class, () -> SaveArchive.snapshot(dir));
+            });
+            test("save restore swaps only slots and settings, refuses stale confirmation and supports undo", () -> {
+                Path dir = directory("slots"), internal = directory("journal");
+                Path unrelated = Files.write(dir.resolve("other"), ASSET);
+                Files.write(dir.resolve(SaveArchive.NAMES[0]), IMAGE);
+                Files.write(dir.resolve(SaveArchive.NAMES[1]), ASSET);
+                Path first = Files.write(dir.resolve(SaveArchive.NAMES[2]), ASSET);
+                SaveArchive old = SaveArchive.snapshot(dir);
+                Files.move(first, dir.resolve(SaveArchive.NAMES[4]));
+                SaveArchive changed = SaveArchive.snapshot(dir);
+                fails(IOException.class, () -> SaveArchive.restore(dir, internal, old, changed));
+                check(SaveArchive.snapshot(dir).same(changed), "stale confirmation");
+                SaveArchive.restore(dir, internal, changed, old);
+                check(SaveArchive.snapshot(dir).same(old), "restore");
+                SaveArchive.restore(dir, internal, old, SaveArchive.readFile(internal.resolve("save-undo.gosbak"), true));
+                check(SaveArchive.snapshot(dir).same(changed), "undo");
+                check(Arrays.equals(Files.readAllBytes(unrelated), ASSET), "unrelated file");
+            });
+            test("interrupted restore recovers before launch, including a previously empty profile", () -> {
+                Path dir = directory("partial"), internal = directory("interrupted");
+                SaveArchive blank = SaveArchive.snapshot(dir);
+                fails(IOException.class, () -> SaveArchive.read(new ByteArrayInputStream(blank.encode()), false));
+                Path pending = Files.write(internal.resolve("save-restore.pending"), blank.encode());
+                Files.write(dir.resolve(SaveArchive.NAMES[2]), ASSET);
+                SaveArchive.recover(dir, internal);
+                check(blank.same(SaveArchive.snapshot(dir)) && !Files.exists(pending), "recovered");
+                Files.write(pending, ASSET);
+                fails(IOException.class, () -> SaveArchive.recover(dir, internal));
+                check(Files.exists(pending), "failed recovery must retain journal");
+            });
             test("handoff watchdog reports only the current outstanding attempt", () -> {
                 ResumeWatchdog watch = new ResumeWatchdog();
                 long first = watch.begin();
@@ -225,10 +281,9 @@ public final class BootstrapTest {
                 AssetBootstrap.Result result = AssetBootstrap.install(base.resolve("private"), base.resolve("external"), index(payload()),
                         name -> { throw new AssertionError("Valid existing payload must not be copied"); }, AssetBootstrap.NEVER_CANCELLED, AssetBootstrap.NO_PROGRESS);
                 check(result.copied == 0 && result.hashed == 1, "touched asset was rehashed");
+                // Advance from the verified stamp, even on Android filesystems with coarse timestamps.
                 byte[] changed = ASSET.clone(); changed[0] ^= 1;
-                Files.write(asset, changed);
-                Files.setLastModifiedTime(asset, java.nio.file.attribute.FileTime.fromMillis(
-                        Files.getLastModifiedTime(asset).toMillis() + 1000L));
+                modifyAsset(asset, changed);
                 fails(AssetBootstrap.ExistingDataException.class, () -> AssetBootstrap.install(
                         base.resolve("private"), base.resolve("external"), index(payload()),
                         name -> { throw new AssertionError("Corrupt existing payload must not be copied"); },
@@ -241,6 +296,39 @@ public final class BootstrapTest {
                 AssetBootstrap.Result result = install(base, changed, changed);
                 check(result.copied == 1 && result.hashed == 2, "changed index rechecks old files and imports new file");
             });
+            test("upgrade refreshes only changed indexed cache entries", () -> {
+                Path base = directory("asset-upgrade"); install(base, payload(), payload());
+                Path save = base.resolve("external/gdUserSaveData01.json");
+                Files.write(save, ASSET);
+                LinkedHashMap<String, byte[]> changed = payload();
+                changed.put("ab/a.ab", new byte[] {5,6,7});
+                AssetBootstrap.Result result = install(base, changed, changed);
+                check(result.copied == 1 && Files.size(base.resolve("external/ab/a.ab")) == 3, "changed cache");
+                check(Arrays.equals(ASSET, Files.readAllBytes(save)), "save preserved");
+                check(install(base, changed, changed).copied == 0, "repeat launch");
+            });
+            test("upgrade rechecks a transient cache timestamp once and still rejects persistent drift", () -> {
+                for (boolean persistent : new boolean[]{false, true}) {
+                    Path base = directory("upgrade-retry-" + persistent);
+                    install(base, payload(), payload());
+                    Path asset = base.resolve("external/ab/a.ab");
+                    LinkedHashMap<String, byte[]> changed = payload();
+                    changed.put("ab/a.ab", new byte[]{7});
+                    AtomicInteger counter = new AtomicInteger();
+                    java.io.File updated = apk(base, changed, changed).toFile();
+                    Checked prepare = () -> BootstrapGate.prepare(base.resolve("private"), base.resolve("external"),
+                            updated, AssetBootstrap.NEVER_CANCELLED, (phase, done, count) -> {
+                                if (phase.equals("checking") && done == count && (counter.incrementAndGet() == 1 || persistent)) {
+                                    try { modifyAsset(asset, ASSET); }
+                                    catch (IOException e) { throw new AssertionError(e); }
+                                }
+                            });
+                    if (persistent) fails(AssetBootstrap.ExistingDataException.class, prepare);
+                    else prepare.run();
+                    check(counter.get() == 2, "exactly one recheck");
+                    check(Arrays.equals(Files.readAllBytes(asset), persistent ? ASSET : new byte[]{7}), "cache contents");
+                }
+            });
             test("all existing files preflight before any new writes", () -> {
                 Path base = directory("mismatch"); Files.createDirectories(base.resolve("external/ab"));
                 Files.write(base.resolve("external/ab/a.ab"), new byte[]{9});
@@ -251,7 +339,7 @@ public final class BootstrapTest {
             test("same-size modified asset is rehashed", () -> {
                 Path base = directory("rehash"); install(base, payload(), payload());
                 byte[] changed = ASSET.clone(); changed[0] ^= 1;
-                Files.write(base.resolve("external/ab/a.ab"), changed);
+                modifyAsset(base.resolve("external/ab/a.ab"), changed);
                 fails(AssetBootstrap.ExistingDataException.class, () -> install(base, payload(), payload()));
                 check(Arrays.equals(Files.readAllBytes(base.resolve("external/ab/a.ab")), changed), "preserved changed asset");
             });
@@ -264,7 +352,7 @@ public final class BootstrapTest {
                 check(reused.copied == 0 && reused.reused == 2, "unchanged rows reused");
                 check(Arrays.equals(Files.readAllBytes(base.resolve("external/ab/retired.ab")), ASSET), "removed index row remains");
                 byte[] changed = ASSET.clone(); changed[0] ^= 1;
-                Files.write(base.resolve("external/ab/a.ab"), changed);
+                modifyAsset(base.resolve("external/ab/a.ab"), changed);
                 fails(AssetBootstrap.ExistingDataException.class, () -> install(base, payload(), payload()));
                 check(Arrays.equals(Files.readAllBytes(base.resolve("external/ab/a.ab")), changed), "rejected before overwrite");
                 check(Arrays.equals(Files.readAllBytes(base.resolve("external/ab/retired.ab")), ASSET), "retired row still present");
@@ -381,6 +469,46 @@ public final class BootstrapTest {
                             name -> new ByteArrayInputStream(payload().get(name)), AssetBootstrap.NEVER_CANCELLED,
                             AssetBootstrap.NO_PROGRESS, space);
                     check(result.copied == 1 && result.reused == 1 && calls.get() == 1, "single missing asset recovered");
+                }
+            });
+            test("bulk ZIP copy serializes duplicate staging names and reports exact progress", () -> {
+                Path dir = directory("bulk");
+                LinkedHashMap<String, byte[]> data = payload();
+                for (int i = 0; i < 96; i++) data.put("ab/sub/" + i, new byte[] {(byte) (i % 17)});
+                Path zip = apk(dir, data, data);
+                AtomicInteger done = new AtomicInteger();
+                AssetBootstrap.Result result = BootstrapGate.prepare(dir.resolve("private"), dir.resolve("external"),
+                        zip.toFile(), AssetBootstrap.NEVER_CANCELLED, (phase, n, size) -> {
+                            if (phase.equals("preparing")) check(done.incrementAndGet() == n && size == data.size(), "progress");
+                        });
+                check(result.copied == data.size() && result.bytesCopied == index(data).totalBytes
+                        && done.get() == data.size(), "totals");
+                for (int i = 0; i < 96; i++) check(Arrays.equals(data.get("ab/sub/" + i),
+                        Files.readAllBytes(dir.resolve("external/ab/sub/" + i))), "verified contents");
+            });
+            test("bulk ZIP cancellation and errors drain workers before retry", () -> {
+                for (boolean cancel : new boolean[]{true, false}) {
+                    Path dir = directory("bulk-failure-" + cancel);
+                    Path internal = dir.resolve("private"), external = dir.resolve("external");
+                    LinkedHashMap<String, byte[]> data = payload();
+                    for (int i = 0; i < 90; i++) data.put("ab/" + i, new byte[] {(byte) i});
+                    Map<String, byte[]> supplied = new LinkedHashMap<>(data);
+                    if (!cancel) supplied.put("ab/7", new byte[] {0});
+                    Path zip = apk(dir, data, supplied);
+                    AtomicBoolean stop = new AtomicBoolean();
+                    fails(cancel ? InterruptedIOException.class : IOException.class, () ->
+                            BootstrapGate.prepare(internal, external, zip.toFile(), stop::get, (phase, n, size) -> {
+                                if (cancel && phase.equals("preparing") && n == 4) stop.set(true);
+                            }));
+                    check(!Files.exists(PayloadStamp.path(internal)), "no partial success stamp");
+                    try (java.util.stream.Stream<Path> paths = Files.walk(dir)) {
+                        check(paths.noneMatch(p -> p.toString().endsWith(".part")), "no abandoned writes");
+                    }
+                    Files.delete(zip);
+                    Path retry = apk(dir, data, data);
+                    AssetBootstrap.Result completed = BootstrapGate.prepare(internal, external,
+                            retry.toFile(), AssetBootstrap.NEVER_CANCELLED, AssetBootstrap.NO_PROGRESS);
+                    check(completed.copied + completed.reused == data.size(), "retry recovered all entries");
                 }
             });
             test("real ZIP gate imports and releases resources", () -> {

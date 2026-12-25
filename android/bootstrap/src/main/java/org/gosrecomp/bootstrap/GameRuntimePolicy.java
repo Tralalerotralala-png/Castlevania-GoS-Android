@@ -128,6 +128,7 @@ public final class GameRuntimePolicy implements Application.ActivityLifecycleCal
         if (isGame(activity)) {
             RESUME.observe(ResumeWatchdog.Phase.RESUME_CALLBACK);
             stage("unity_activity_resumed");
+            DisplayModeHelper.apply(activity);
             observeUnityViewLifecycle(activity);
             // Before API 29 there is no post-resume lifecycle callback.
             if (Build.VERSION.SDK_INT < 29) RESUME.complete();
@@ -237,6 +238,7 @@ public final class GameRuntimePolicy implements Application.ActivityLifecycleCal
     @Override public void onActivityStarted(Activity activity) {
         if (isGame(activity)) {
             RESUME.observe(ResumeWatchdog.Phase.START_CALLBACK);
+            NativeBridgeLayout.loaded();
             stage("unity_activity_started");
         }
     }
