@@ -17,8 +17,8 @@ owner-supplied iOS 1.4.2 `script.json` at
 - `gsJoystick$$NewInputDevices`: reads Unity Input System `Gamepad` controls
   (`buttonSouth`/`buttonEast`/`buttonNorth`/`buttonWest`, shoulders, triggers,
   thumbstick presses, start/select, dual sticks, D-pad) with an Android legacy
-  `Input` fallback. Gamepad D-pad also ORs DPAD keycodes 19-22 and HAT axes 4/5
-  so menus still move when the Input System D-pad stays idle. The hook mirrors
+  `Input` fallback. Gamepad D-pad also ORs Unity arrow KeyCodes 273-276 and HAT
+  axes 4/5 so menus still move when the Input System D-pad stays idle. The hook mirrors
   D-pad onto the left stick / `LSTICK_*` flags in both `m_flags` and `m_flags_default` (`GetKeyDownDefaultKeyMap` menus), calls
   `callbackJoystickConnection(true)` when transitioning to connected, and notifies
   `libGCControllerBundleWrapper.so` (`_setControllerFamily`) dynamically for

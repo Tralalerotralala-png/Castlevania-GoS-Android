@@ -5,8 +5,8 @@
 - Windows builder APKs now 4-byte-align stored entries at write time, matching the on-device builder. Direct installs no longer depend on a later zipalign pass.
 - Setup rejects a signed APK whose stored `resources.arsc` is still unaligned after zipalign.
 - The Android builder install check reads signing certificates and version codes on API 28 and later.
-- Gamepad and legacy Android D-pad input now also read DPAD keycodes and HAT axes, so menus can move when the Input System D-pad stays idle.
-- The Unity activity requests the existing 60 Hz display mode when it resumes.
+- Gamepad and legacy Android D-pad input now also read Unity arrow KeyCodes and HAT axes, so menus can move when the Input System D-pad stays idle.
+- The Unity activity requests a 60 Hz display mode at the current resolution when it resumes.
 
 ## v1.1.10 - Android builder update for game v20
 

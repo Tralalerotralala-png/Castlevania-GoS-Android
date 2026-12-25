@@ -52,7 +52,7 @@ class ControllerValidatorTests(unittest.TestCase):
                 "kJoystickConnectionCb",
                 "MarkConnected",
                 "kFlagsDefault",
-                "LegacyKey(19)",
+                "LegacyKey(273)",
                 "LegacyAxis(joystick, 4)",
             ):
                 self.assertIn(sym, text)
