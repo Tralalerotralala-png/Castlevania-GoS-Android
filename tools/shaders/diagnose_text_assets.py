@@ -53,7 +53,8 @@ class BundleReport:
     cab_platforms: list[int] = field(default_factory=list)
     object_counts: dict[str, int] = field(default_factory=dict)
     fonts: list[dict] = field(default_factory=list)
-    materials: list[str] = field(default_factory=list)
+    materials: list = field(default_factory=list)
+    inspected: bool = False
 
 
 def _font_data_digest(font_obj) -> tuple[int, str]:
@@ -81,9 +82,11 @@ def report_bundle(path: Path) -> BundleReport:
     try:
         import UnityPy  # noqa: PLC0415 — optional dependency by design
     except ImportError:
+        rep.error = 'UnityPy is not installed; asset inspection was unavailable'
         return rep
 
     env = UnityPy.load(path.read_bytes())
+    rep.inspected = True
     for cab in getattr(env.file, "files", {}).values():
         platform = getattr(cab, "_m_target_platform", None)
         if platform is not None:
@@ -103,7 +106,19 @@ def report_bundle(path: Path) -> BundleReport:
                     "font_data_sha256": sha,
                 })
             elif kind == "Material":
-                rep.materials.append(str(getattr(obj.read(), "m_Name", "?")))
+                data = obj.read()
+                shader = getattr(data, "m_Shader", None)
+                shader_name = None
+                if shader is not None:
+                    try:
+                        shader_name = getattr(shader.read(), "m_Name", None)
+                    except Exception:
+                        shader_name = None
+                rep.materials.append({
+                    "name": str(getattr(data, "m_Name", "?")),
+                    "shader": None if shader is None else str(getattr(shader, "path_id", shader)),
+                    "shader_name": None if shader_name is None else str(shader_name),
+                })
         except Exception as exc:  # keep triaging the rest of the bundle
             rep.object_counts.setdefault("_errors", {})
             rep.error = (rep.error or "") + f" obj {obj.path_id}: {exc};"
@@ -137,21 +152,43 @@ def compare(donor: BundleReport, converted: BundleReport) -> dict:
         return {"verdicts": verdicts}
 
     check("unityfs-both-or-neither", donor.unityfs == converted.unityfs)
+    def inspection_missing(rep):
+        if rep.error:
+            return True
+        return not rep.inspected and not rep.object_counts and not rep.fonts and not rep.cab_platforms
+    if inspection_missing(donor) or inspection_missing(converted):
+        check(
+            "inspection-available",
+            False,
+            f"donor={donor.error or ('inspected' if donor.inspected else 'not inspected')} converted={converted.error or ('inspected' if converted.inspected else 'not inspected')}",
+        )
     check(
         "cab-platform-patched-to-android",
-        (not converted.cab_platforms) or all(p != 9 for p in converted.cab_platforms),
+        bool(converted.cab_platforms) and all(p == 13 for p in converted.cab_platforms),
         f"donor={donor.cab_platforms} converted={converted.cab_platforms}",
     )
-    donor_fonts = {f["name"]: f for f in donor.fonts}
-    conv_fonts = {f["name"]: f for f in converted.fonts}
+    def fonts_by_name(fonts):
+        grouped = {}
+        for font in fonts:
+            grouped.setdefault(font["name"], []).append(font)
+        for records in grouped.values():
+            records.sort(key=lambda item: str(item.get("path_id", "")))
+        return grouped
+    donor_fonts = fonts_by_name(donor.fonts)
+    conv_fonts = fonts_by_name(converted.fonts)
     check("same-font-names", set(donor_fonts) == set(conv_fonts),
           f"donor={sorted(donor_fonts)} converted={sorted(conv_fonts)}")
     for name in sorted(set(donor_fonts) & set(conv_fonts)):
-        d, c = donor_fonts[name], conv_fonts[name]
+        left, right = donor_fonts[name], conv_fonts[name]
+        same_count = len(left) == len(right)
+        intact = same_count and all(
+            d["font_data_sha256"] == c["font_data_sha256"] and d["byte_size"] == c["byte_size"]
+            for d, c in zip(left, right)
+        )
         check(
             f"font-bytes-intact:{name}",
-            d["font_data_sha256"] == c["font_data_sha256"] and d["byte_size"] == c["byte_size"],
-            f"donor={d['font_data_sha256'][:16]} converted={c['font_data_sha256'][:16]}",
+            intact,
+            f"donor_count={len(left)} converted_count={len(right)}",
         )
     for kind in sorted(set(donor.object_counts) | set(converted.object_counts)):
         check(
@@ -164,9 +201,25 @@ def compare(donor: BundleReport, converted: BundleReport) -> dict:
 
 def build_report(donor_root: Path, converted_root: Path | None, name_filter: str | None) -> dict:
     bundles = iter_bundles(donor_root, name_filter)
-    text_like = [p for p in bundles if classify_bundle(p.name)] or bundles
+    try:
+        import UnityPy  # noqa: PLC0415
+        unity_available = True
+    except ImportError:
+        unity_available = False
+    if unity_available:
+        text_like = []
+        for candidate in bundles:
+            if classify_bundle(candidate.name):
+                text_like.append(candidate)
+                continue
+            probe = report_bundle(candidate)
+            kinds = probe.object_counts
+            if kinds.get("Font") or kinds.get("TextMeshPro") or kinds.get("TMP_FontAsset"):
+                text_like.append(candidate)
+    else:
+        text_like = [p for p in bundles if classify_bundle(p.name)] or bundles
     entries: list[dict] = []
-    overall_ok = True
+    overall_ok = bool(text_like) and donor_root.exists()
     for path in text_like:
         donor_rep = report_bundle(path)
         entry: dict = {"donor": donor_rep.__dict__}
