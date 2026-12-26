@@ -99,7 +99,7 @@ Include your Android version, GPU family, release version, reproduction steps, a
 
 ## Support
 
-If you find my open-source tools and projects useful, you can support ongoing development on [Ko-fi](https://ko-fi.com/jukenews). Donations are completely optional and never required.
+If you find my open-source tools and projects useful, you can support ongoing development on [Ko-fi](https://ko-fi.com/juke). Donations are completely optional and never required.
 
 - **[GoFundMe](https://gofund.me/267a0abd9)** — help me pay for my medical bills (optional and never required).
 
